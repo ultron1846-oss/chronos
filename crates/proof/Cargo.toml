@@ -1,0 +1,27 @@
+[package]
+name = "ultron-proof"
+version = "0.1.0"
+edition = "2021"
+description = "LCF-style proof kernel and tactic language for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+ultron-simplify = { path = "../simplify", optional = true }
+ultron-polynomial = { path = "../polynomial" }
+thiserror = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+bincode = { workspace = true }
+async-trait = { version = "0.1", optional = true }
+prusti-contracts = { workspace = true, optional = true }
+kani = { workspace = true, optional = true }
+
+[features]
+default = []
+wasm = []
+verified = ["prusti-contracts", "kani"]
+fable = []
+local_ai = ["async-trait"]

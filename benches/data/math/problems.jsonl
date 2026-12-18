@@ -1,0 +1,55 @@
+{"id": "math_alg_001", "category": "algebra", "problem": "x^2 - 5x + 6 = 0", "expected": "x = 2, x = 3", "metadata": {"source": "math", "topic": "quadratic", "difficulty": "easy"}}
+{"id": "math_alg_002", "category": "algebra", "problem": "x^2 + 4x + 4 = 0", "expected": "x = -2", "metadata": {"source": "math", "topic": "quadratic", "difficulty": "easy"}}
+{"id": "math_alg_003", "category": "algebra", "problem": "2x^2 - 3x - 2 = 0", "expected": "x = 2, x = -1/2", "metadata": {"source": "math", "topic": "quadratic", "difficulty": "easy"}}
+{"id": "math_alg_004", "category": "algebra", "problem": "x^3 - 6x^2 + 11x - 6 = 0", "expected": "x = 1, x = 2, x = 3", "metadata": {"source": "math", "topic": "cubic", "difficulty": "medium"}}
+{"id": "math_alg_005", "category": "algebra", "problem": "x^2 + y^2 = 25, x + y = 7", "expected": "x = 3, y = 4 or x = 4, y = 3", "metadata": {"source": "math", "topic": "system", "difficulty": "medium"}}
+{"id": "math_alg_006", "category": "algebra", "problem": "x^2 - y^2 = 16, x - y = 2", "expected": "x = 5, y = 3", "metadata": {"source": "math", "topic": "system", "difficulty": "medium"}}
+{"id": "math_alg_007", "category": "algebra", "problem": "sqrt(x + 3) = 5", "expected": "x = 22", "metadata": {"source": "math", "topic": "radical", "difficulty": "easy"}}
+{"id": "math_alg_008", "category": "algebra", "problem": "|x - 3| = 7", "expected": "x = 10, x = -4", "metadata": {"source": "math", "topic": "absolute_value", "difficulty": "easy"}}
+{"id": "math_alg_009", "category": "algebra", "problem": "log_2(x) + log_2(x - 2) = 3", "expected": "x = 4", "metadata": {"source": "math", "topic": "logarithmic", "difficulty": "medium"}}
+{"id": "math_alg_010", "category": "algebra", "problem": "2^x = 32", "expected": "x = 5", "metadata": {"source": "math", "topic": "exponential", "difficulty": "easy"}}
+{"id": "math_calc_001", "category": "calculus", "problem": "d/dx (x^3 + 2x^2 - 5x + 3)", "expected": "3x^2 + 4x - 5", "metadata": {"source": "math", "topic": "derivative_polynomial", "difficulty": "easy"}}
+{"id": "math_calc_002", "category": "calculus", "problem": "d/dx (sin(x^2))", "expected": "2x*cos(x^2)", "metadata": {"source": "math", "topic": "derivative_chain", "difficulty": "easy"}}
+{"id": "math_calc_003", "category": "calculus", "problem": "d/dx (e^(sin(x)))", "expected": "cos(x)*e^(sin(x))", "metadata": {"source": "math", "topic": "derivative_chain", "difficulty": "easy"}}
+{"id": "math_calc_004", "category": "calculus", "problem": "d/dx (ln(x^2 + 1))", "expected": "2x/(x^2 + 1)", "metadata": {"source": "math", "topic": "derivative_log", "difficulty": "easy"}}
+{"id": "math_calc_005", "category": "calculus", "problem": "d/dx (x*sin(x))", "expected": "sin(x) + x*cos(x)", "metadata": {"source": "math", "topic": "derivative_product", "difficulty": "easy"}}
+{"id": "math_calc_006", "category": "calculus", "problem": "d/dx (x^2/x+1)", "expected": "(x^2 + 2x)/(x+1)^2", "metadata": {"source": "math", "topic": "derivative_quotient", "difficulty": "medium"}}
+{"id": "math_calc_007", "category": "calculus", "problem": "int x^2 dx", "expected": "x^3/3 + C", "metadata": {"source": "math", "topic": "integral_polynomial", "difficulty": "easy"}}
+{"id": "math_calc_008", "category": "calculus", "problem": "int sin(x) dx", "expected": "-cos(x) + C", "metadata": {"source": "math", "topic": "integral_trig", "difficulty": "easy"}}
+{"id": "math_calc_009", "category": "calculus", "problem": "int e^x dx", "expected": "e^x + C", "metadata": {"source": "math", "topic": "integral_exp", "difficulty": "easy"}}
+{"id": "math_calc_010", "category": "calculus", "problem": "int 1/x dx", "expected": "ln|x| + C", "metadata": {"source": "math", "topic": "integral_log", "difficulty": "easy"}}
+{"id": "math_calc_011", "category": "calculus", "problem": "int x*e^x dx", "expected": "e^x(x - 1) + C", "metadata": {"source": "math", "topic": "integral_by_parts", "difficulty": "medium"}}
+{"id": "math_calc_012", "category": "calculus", "problem": "int x*sin(x) dx", "expected": "sin(x) - x*cos(x) + C", "metadata": {"source": "math", "topic": "integral_by_parts", "difficulty": "medium"}}
+{"id": "math_calc_013", "category": "calculus", "problem": "int_0^1 x^2 dx", "expected": "1/3", "metadata": {"source": "math", "topic": "definite_integral", "difficulty": "easy"}}
+{"id": "math_calc_014", "category": "calculus", "problem": "int_0^pi sin(x) dx", "expected": "2", "metadata": {"source": "math", "topic": "definite_integral", "difficulty": "easy"}}
+{"id": "math_calc_015", "category": "calculus", "problem": "int_0^1 e^x dx", "expected": "e - 1", "metadata": {"source": "math", "topic": "definite_integral", "difficulty": "easy"}}
+{"id": "math_calc_016", "category": "calculus", "problem": "series sin(x) at x=0 order 5", "expected": "x - x^3/6 + x^5/120", "metadata": {"source": "math", "topic": "taylor_series", "difficulty": "medium"}}
+{"id": "math_calc_017", "category": "calculus", "problem": "series e^x at x=0 order 4", "expected": "1 + x + x^2/2 + x^3/6 + x^4/24", "metadata": {"source": "math", "topic": "taylor_series", "difficulty": "easy"}}
+{"id": "math_calc_018", "category": "calculus", "problem": "series ln(1+x) at x=0 order 4", "expected": "x - x^2/2 + x^3/3 - x^4/4", "metadata": {"source": "math", "topic": "taylor_series", "difficulty": "medium"}}
+{"id": "math_calc_019", "category": "calculus", "problem": "series cos(x) at x=0 order 4", "expected": "1 - x^2/2 + x^4/24", "metadata": {"source": "math", "topic": "taylor_series", "difficulty": "easy"}}
+{"id": "math_calc_020", "category": "calculus", "problem": "limit (sin(x)/x) as x->0", "expected": "1", "metadata": {"source": "math", "topic": "limit", "difficulty": "easy"}}
+{"id": "math_calc_021", "category": "calculus", "problem": "limit ((1+x)^(1/x)) as x->0", "expected": "e", "metadata": {"source": "math", "topic": "limit", "difficulty": "medium"}}
+{"id": "math_calc_022", "category": "calculus", "problem": "d^2/dx^2 (x^4)", "expected": "12x^2", "metadata": {"source": "math", "topic": "higher_derivative", "difficulty": "easy"}}
+{"id": "math_calc_023", "category": "calculus", "problem": "d/dx (tan(x))", "expected": "sec^2(x)", "metadata": {"source": "math", "topic": "derivative_trig", "difficulty": "easy"}}
+{"id": "math_calc_024", "category": "calculus", "problem": "int cos^2(x) dx", "expected": "x/2 + sin(2x)/4 + C", "metadata": {"source": "math", "topic": "integral_trig", "difficulty": "medium"}}
+{"id": "math_calc_025", "category": "calculus", "problem": "int_0^1 sqrt(1-x^2) dx", "expected": "pi/4", "metadata": {"source": "math", "topic": "definite_integral", "difficulty": "hard"}}
+{"id": "math_trig_001", "category": "trigonometry", "problem": "sin(x)^2 + cos(x)^2 = 1", "expected": "true", "metadata": {"source": "math", "topic": "identity", "difficulty": "easy"}}
+{"id": "math_trig_002", "category": "trigonometry", "problem": "tan(x) = sin(x)/cos(x)", "expected": "true", "metadata": {"source": "math", "topic": "identity", "difficulty": "easy"}}
+{"id": "math_trig_003", "category": "trigonometry", "problem": "sin(2x) = 2*sin(x)*cos(x)", "expected": "true", "metadata": {"source": "math", "topic": "double_angle", "difficulty": "easy"}}
+{"id": "math_trig_004", "category": "trigonometry", "problem": "cos(2x) = cos(x)^2 - sin(x)^2", "expected": "true", "metadata": {"source": "math", "topic": "double_angle", "difficulty": "easy"}}
+{"id": "math_trig_005", "category": "trigonometry", "problem": "sin(x+y) = sin(x)cos(y) + cos(x)sin(y)", "expected": "true", "metadata": {"source": "math", "topic": "sum_formula", "difficulty": "easy"}}
+{"id": "math_trig_006", "category": "trigonometry", "problem": "sin(pi/6)", "expected": "1/2", "metadata": {"source": "math", "topic": "exact_value", "difficulty": "easy"}}
+{"id": "math_trig_007", "category": "trigonometry", "problem": "cos(pi/3)", "expected": "1/2", "metadata": {"source": "math", "topic": "exact_value", "difficulty": "easy"}}
+{"id": "math_trig_008", "category": "trigonometry", "problem": "tan(pi/4)", "expected": "1", "metadata": {"source": "math", "topic": "exact_value", "difficulty": "easy"}}
+{"id": "math_trig_009", "category": "trigonometry", "problem": "sin(x)^2 = (1 - cos(2x))/2", "expected": "true", "metadata": {"source": "math", "topic": "power_reduction", "difficulty": "medium"}}
+{"id": "math_trig_010", "category": "trigonometry", "problem": "cos(x)^2 = (1 + cos(2x))/2", "expected": "true", "metadata": {"source": "math", "topic": "power_reduction", "difficulty": "medium"}}
+{"id": "math_comp_001", "category": "complex", "problem": "i^2", "expected": "-1", "metadata": {"source": "math", "topic": "basic", "difficulty": "easy"}}
+{"id": "math_comp_002", "category": "complex", "problem": "(1+i)^2", "expected": "2i", "metadata": {"source": "math", "topic": "arithmetic", "difficulty": "easy"}}
+{"id": "math_comp_003", "category": "complex", "problem": "(3+4i)*(3-4i)", "expected": "25", "metadata": {"source": "math", "topic": "conjugate", "difficulty": "easy"}}
+{"id": "math_comp_004", "category": "complex", "problem": "1/(1+i)", "expected": "1/2 - i/2", "metadata": {"source": "math", "topic": "division", "difficulty": "easy"}}
+{"id": "math_comp_005", "category": "complex", "problem": "e^(i*pi)", "expected": "-1", "metadata": {"source": "math", "topic": "euler", "difficulty": "easy"}}
+{"id": "math_comp_006", "category": "complex", "problem": "|3+4i|", "expected": "5", "metadata": {"source": "math", "topic": "modulus", "difficulty": "easy"}}
+{"id": "math_comp_007", "category": "complex", "problem": "arg(1+i)", "expected": "pi/4", "metadata": {"source": "math", "topic": "argument", "difficulty": "easy"}}
+{"id": "math_comp_008", "category": "complex", "problem": "(1+i)^8", "expected": "16", "metadata": {"source": "math", "topic": "de_moivre", "difficulty": "medium"}}
+{"id": "math_comp_009", "category": "complex", "problem": "sqrt(-1)", "expected": "i", "metadata": {"source": "math", "topic": "sqrt", "difficulty": "easy"}}
+{"id": "math_comp_010", "category": "complex", "problem": "ln(-1)", "expected": "i*pi", "metadata": {"source": "math", "topic": "log_complex", "difficulty": "medium"}}

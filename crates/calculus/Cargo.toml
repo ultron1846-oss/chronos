@@ -1,0 +1,20 @@
+[package]
+name = "ultron-calculus"
+version = "0.1.0"
+edition = "2021"
+description = "Calculus operations for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+ultron-simplify = { path = "../simplify", optional = true }
+num-bigint = { workspace = true }
+num-rational = { workspace = true }
+num-traits = { workspace = true }
+thiserror = { workspace = true }
+smallvec = { workspace = true }
+libm = { workspace = true }
+
+[features]
+default = []
+wasm = []

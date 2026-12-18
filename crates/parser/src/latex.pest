@@ -1,0 +1,40 @@
+// LaTeX math grammar for pest parser
+
+expression = { term ~ (add_sub ~ term)* }
+term = { factor ~ (mul_div ~ factor)* }
+factor = { power }
+power = { atom ~ (power_op ~ atom)? }
+atom = { number | variable | function | group | derivative | integral | limit | matrix | piecewise }
+
+number = { float | integer }
+integer = { "-" ~ DIGIT+ | DIGIT+ }
+float = { "-" ~ DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." }
+
+variable = { LETTER+ }
+function = { function_name ~ "(" ~ expression? ~ ("," ~ expression)* ~ ")" }
+function_name = { "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "exp" | "log" | "ln" | "sqrt" | "abs" | "floor" | "ceil" | "sum" | "prod" | "lim" }
+
+group = { "(" ~ expression ~ ")" | "{" ~ expression ~ "}" | "\\left(" ~ expression ~ "\\right)" | "\\left[" ~ expression ~ "\\right]" | "\\left\\{" ~ expression ~ "\\right\\}" }
+
+add_sub = { "+" | "-" }
+mul_div = { "*" | "\\cdot" | "\\times" | "/" | "\\frac" ~ "{" ~ expression ~ "}" ~ "{" ~ expression ~ "}" }
+power_op = { "^" | "**" }
+
+derivative = { "\\frac" ~ "{" ~ "\\partial" ~ expression ~ "}" ~ "{" ~ "\\partial" ~ variable ~ "}" | "\\frac" ~ "{" ~ "d" ~ expression ~ "}" ~ "{" ~ "d" ~ variable ~ "}" | "d" ~ expression ~ "/" ~ "d" ~ variable }
+
+integral = { "\\int" ~ ( "_" ~ expression )? ~ ( "^" ~ expression )? ~ expression ~ "\\,"? ~ "d" ~ variable }
+
+limit = { "\\lim" ~ "_" ~ "{" ~ variable ~ "\\to" ~ expression ~ "}" ~ expression }
+
+matrix = { "\\begin" ~ "{" ~ "pmatrix" ~ "}" ~ ( row ~ ( "\\\\" ~ row )* )? ~ "\\end" ~ "{" ~ "pmatrix" ~ "}" }
+row = { expression ~ ( "&" ~ expression )* }
+
+piecewise = { "\\begin" ~ "{" ~ "cases" ~ "}" ~ ( piece ~ ( "\\\\" ~ piece )* )? ~ "\\end" ~ "{" ~ "cases" ~ "}" }
+piece = { expression ~ "&" ~ "\\text" ~ "{" ~ "if" ~ " " ~ expression ~ "}" }
+
+DIGIT = { '0'..'9' }
+LETTER = { "_" | 'a'..'z' | 'A'..'Z' }
+LATEX_CMD = { "\\" ~ ( 'a'..'z' | 'A'..'Z' )+ }
+
+WHITESPACE = _{ " " | "\t" | "\n" | "\r" }
+COMMENT = _{ "%" ~ (!"\n" ~ ANY)* }

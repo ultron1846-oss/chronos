@@ -1,0 +1,20 @@
+[package]
+name = "ultron-simplify"
+version = "0.1.0"
+edition = "2021"
+description = "E-graph based simplification engine for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+egg = { workspace = true }
+thiserror = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+num-traits = { workspace = true }
+num-bigint = { workspace = true }
+num-rational = { workspace = true }
+
+[features]
+default = []
+wasm = []

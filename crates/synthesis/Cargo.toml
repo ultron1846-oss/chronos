@@ -1,0 +1,17 @@
+[package]
+name = "ultron-synthesis"
+version = "0.1.0"
+edition = "2021"
+description = "Code synthesis for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+ultron-proof = { path = "../proof" }
+ultron-verify = { path = "../verify" }
+ultron-logic = { path = "../logic" }
+thiserror = { workspace = true }
+
+[features]
+default = []
+wasm = []

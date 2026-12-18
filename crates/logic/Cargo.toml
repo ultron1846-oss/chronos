@@ -1,0 +1,17 @@
+[package]
+name = "ultron-logic"
+version = "0.1.0"
+edition = "2021"
+description = "Logic and model checking for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+ultron-proof = { path = "../proof" }
+ultron-verify = { path = "../verify" }
+thiserror = { workspace = true }
+minisat = { workspace = true }
+
+[features]
+default = []
+wasm = []

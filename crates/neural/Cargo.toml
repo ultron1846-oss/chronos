@@ -1,0 +1,28 @@
+[package]
+name = "ultron-neural"
+version = "0.1.0"
+edition = "2021"
+description = "Neural augmentation for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+ultron-proof = { path = "../proof" }
+thiserror = { workspace = true }
+ort = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+reqwest = { version = "0.13", optional = true, features = ["json"], default-features = false }
+serde_json = { workspace = true, optional = true }
+rand = { version = "0.8", optional = true }
+getrandom = { version = "0.2", features = ["js"], optional = true }
+# Local AI dependencies (free, runs in-browser via WebGPU/WASM)
+onnxruntime = { version = "0.0.14", optional = true, features = ["generate-bindings"] }
+# Cloud backend dependencies
+async-trait = { version = "0.1", optional = true }
+
+[features]
+default = []
+wasm = ["getrandom"]
+onnx = ["ort"]
+fable = ["reqwest", "serde_json", "ultron-core/fable"]
+local_ai = ["onnxruntime", "tokenizers", "ultron-core/fable", "async-trait", "getrandom"]

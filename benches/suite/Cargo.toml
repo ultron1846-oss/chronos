@@ -1,0 +1,33 @@
+[package]
+name = "ultron-benches"
+version = "0.1.0"
+edition = "2021"
+description = "Benchmark suite for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../../crates/core" }
+ultron-parser = { path = "../../crates/parser" }
+ultron-simplify = { path = "../../crates/simplify" }
+ultron-calculus = { path = "../../crates/calculus" }
+ultron-polynomial = { path = "../../crates/polynomial" }
+ultron-proof = { path = "../../crates/proof" }
+ultron-verify = { path = "../../crates/verify" }
+criterion = "0.5"
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true, features = ["full"] }
+walkdir = "2"
+
+[[bench]]
+name = "cas_benchmarks"
+harness = false
+
+[[bench]]
+name = "proof_benchmarks"
+harness = false
+
+[[bench]]
+name = "regression_benchmarks"
+harness = false

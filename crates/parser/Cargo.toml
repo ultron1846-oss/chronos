@@ -1,0 +1,19 @@
+[package]
+name = "ultron-parser"
+version = "0.1.0"
+edition = "2021"
+description = "LaTeX and ASCII math parser for Ultron symbolic AI"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+ultron-core = { path = "../core" }
+pest = { workspace = true, default-features = false }
+pest_derive = { workspace = true }
+nom = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[features]
+default = []
+wasm = []

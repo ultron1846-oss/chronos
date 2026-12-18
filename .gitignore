@@ -1,0 +1,10 @@
+target/
+Cargo.lock
+*.wasm
+web/pkg/
+node_modules/
+.env
+.DS_Store
+*.log
+.vscode/
+.idea/
