@@ -188,6 +188,12 @@ fn determine_var(
 
 /// Split off a trailing "with respect to <var>" from an expression string.
 fn split_with_respect<'a>(work: &'a str, lower: &str) -> (&'a str, Option<String>) {
+    // Callers pass a trimmed `work` with an untrimmed lowercase copy;
+    // trim both the same way so byte indices into `lower` line up
+    // with `work` (otherwise the first letter of "with" leaks into
+    // the expression string).
+    let work = work.trim_start();
+    let lower = lower.trim_start();
     let needle = "with respect to";
     match lower.rfind(needle) {
         Some(i) => {

@@ -57,7 +57,7 @@ jobs:
       - name: Commander validation/execution unit tests
         run: |
           set -o pipefail
-          cargo test -p chronos-cli --no-default-features --features cli,ai,calculus,proof ai_command 2>&1 | tee -a ci-log.txt
+          cargo test -p chronos-cli --no-default-features --features cli,ai,calculus,proof 2>&1 | tee -a ci-log.txt
 
       - name: Build chronos with AI commander (simplify crate excluded, see above)
         run: |
