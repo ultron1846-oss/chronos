@@ -159,7 +159,7 @@ impl OnnxCommander {
                     logits_shape
                 )));
             }
-            let vocab_size = logits_shape[2];
+            let vocab_size = logits_shape[2] as usize;
             let last_logits =
                 &all_logits[(seq_len - 1) * vocab_size..][..vocab_size];
 
