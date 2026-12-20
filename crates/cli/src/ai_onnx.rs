@@ -142,9 +142,10 @@ impl OnnxCommander {
                 .run(inputs)
                 .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
+            let first_output = outputs.values().next();
             let logits = outputs
                 .get("logits")
-                .or_else(|| outputs.values().next().as_deref())
+                .or_else(|| first_output.as_deref())
                 .ok_or_else(|| {
                     CommanderError::InferenceFailed("no output tensor found".to_string())
                 })?;
