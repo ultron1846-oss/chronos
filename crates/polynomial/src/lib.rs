@@ -26,7 +26,7 @@ use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 pub fn expr_to_poly(interner: &Interner, expr: ExprId, vars: &[SymbolId]) -> Option<Polynomial> {
     use num_bigint::BigInt;
     use num_rational::BigRational;
-    use num_traits::{ToPrimitive, Zero};
+    use num_traits::{One, ToPrimitive, Zero};
 
     let n = vars.len();
     let const_poly = |c: Coeff| {
