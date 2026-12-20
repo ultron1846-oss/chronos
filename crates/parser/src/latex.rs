@@ -71,7 +71,7 @@ impl LatexParser {
             Rule::atom => Self::parse_pair(builder, pair.into_inner().next().unwrap()),
             Rule::number => Self::parse_pair(builder, pair.into_inner().next().unwrap()),
             Rule::integer => {
-                let s = pair.as_str().trim_start_matches('-');
+                let s = pair.as_str().trim().trim_start_matches('-');
                 let n: i64 = s.parse().map_err(|_| ParseError::InvalidNumber(pair.as_str().to_string()))?;
                 if pair.as_str().starts_with('-') {
                     Ok(builder.int(-n))
@@ -80,7 +80,7 @@ impl LatexParser {
                 }
             }
             Rule::float => {
-                let f: f64 = pair.as_str().parse().map_err(|_| ParseError::InvalidNumber(pair.as_str().to_string()))?;
+                let f: f64 = pair.as_str().trim().parse().map_err(|_| ParseError::InvalidNumber(pair.as_str().to_string()))?;
                 Ok(builder.float(f))
             }
             Rule::variable => {

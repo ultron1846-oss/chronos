@@ -69,7 +69,7 @@ jobs:
 
       - name: Demo - via local AI commander
         run: |
-          ./target/debug/chronos ask --ai -q "What is the derivative of x^3 with respect to x?" | tee ai-demo-output.txt | tee -a ci-log.txt
+          ./target/debug/chronos ask --ai -q "What is the derivative of x^3 with respect to x?" 2>&1 | tee ai-demo-output.txt | tee -a ci-log.txt
           {
             echo "## AI commander demo"
             echo '```'
