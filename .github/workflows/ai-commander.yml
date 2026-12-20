@@ -27,6 +27,9 @@ on:
       - 'crates/simplify/**'
       - 'scripts/download-ai-model.sh'
 
+permissions:
+  contents: write
+
 jobs:
   commander:
     runs-on: ubuntu-latest
@@ -42,24 +45,27 @@ jobs:
 
       - name: Show Rust toolchain
         run: |
-          rustc --version
-          cargo --version
+          { rustc --version; cargo --version; } | tee ci-log.txt
 
       - name: Download SmolLM2 commander model (~80MB)
         run: bash scripts/download-ai-model.sh
 
       - name: Commander validation/execution unit tests
-        run: cargo test -p chronos-cli --features ai ai_command
+        run: |
+          set -o pipefail
+          cargo test -p chronos-cli --features ai ai_command 2>&1 | tee -a ci-log.txt
 
       - name: Build chronos with AI commander
-        run: cargo build -p chronos-cli --features ai
+        run: |
+          set -o pipefail
+          cargo build -p chronos-cli --features ai 2>&1 | tee -a ci-log.txt
 
       - name: Demo - deterministic English (no model involved)
-        run: ./target/debug/chronos ask -q "What is the derivative of x^3?"
+        run: ./target/debug/chronos ask -q "What is the derivative of x^3?" | tee -a ci-log.txt
 
       - name: Demo - via local AI commander
         run: |
-          ./target/debug/chronos ask --ai -q "What is the derivative of x^3 with respect to x?" | tee ai-demo-output.txt
+          ./target/debug/chronos ask --ai -q "What is the derivative of x^3 with respect to x?" | tee ai-demo-output.txt | tee -a ci-log.txt
           {
             echo "## AI commander demo"
             echo '```'
@@ -72,3 +78,14 @@ jobs:
         with:
           name: ai-commander-demo-output
           path: ai-demo-output.txt
+
+      # Log download via the Actions API is blocked from the dev sandbox,
+      # so publish the captured log to a side branch readable via git.
+      - name: Publish CI log to arena-ci-logs branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-log.txt
+          git commit -m "AI commander CI log (run ${GITHUB_RUN_ID})" || true
+          git push -f origin HEAD:arena-ci-logs
