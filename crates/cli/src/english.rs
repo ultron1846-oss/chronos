@@ -941,6 +941,7 @@ fn try_prove(interner: &Interner, goal: ExprId) -> Option<(String, String)> {
                 ));
             }
             return Some((tactic.to_string(), text));
+            }
         }
     }
     None
