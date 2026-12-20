@@ -50,7 +50,7 @@ pub enum CommanderError {
 
 /// A loaded small instruct model ready to complete chat prompts.
 pub struct OnnxCommander {
-    session: ort::session::Session,
+    session: ort::session::Session<'static>,
     tokenizer: tokenizers::Tokenizer,
     eos_token_ids: Vec<i64>,
 }
@@ -68,9 +68,19 @@ impl OnnxCommander {
         let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
             .map_err(|e| CommanderError::TokenizerLoadingFailed(e.to_string()))?;
 
-        let session = ort::session::Session::builder()
+        // ort 2.0-rc15: the session builder takes an &Environment and
+        // the terminal builder method is commit_from_file. The
+        // environment is leaked to 'static because Session borrows it
+        // and a self-referential struct cannot hold both.
+        let environment: &'static ort::environment::Environment =
+            Box::leak(Box::new(
+                ort::init()
+                    .commit()
+                    .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?,
+            ));
+        let session = ort::session::Session::builder(environment)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?
-            .with_model_from_file(model_path)
+            .commit_from_file(model_path)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?;
 
         // Collect whichever EOS spellings this tokenizer actually has.
@@ -115,14 +125,15 @@ impl OnnxCommander {
 
         for _ in 0..MAX_NEW_TOKENS {
             let seq_len = input_ids.len();
-            let shape = [1i64, seq_len as i64];
+            // ort rc15 from_array takes (shape, owned data).
+            let shape = [1usize, seq_len];
             let attention_mask: Vec<i64> = vec![1; seq_len];
 
             let input_ids_tensor =
-                ort::value::Tensor::from_array((input_ids.as_slice(), &shape[..]))
+                ort::value::Tensor::from_array((shape, input_ids.clone()))
                     .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
             let attention_mask_tensor =
-                ort::value::Tensor::from_array((attention_mask.as_slice(), &shape[..]))
+                ort::value::Tensor::from_array((shape, attention_mask))
                     .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
             let inputs = ort::inputs![
@@ -136,23 +147,23 @@ impl OnnxCommander {
 
             let logits = outputs
                 .get("logits")
-                .or_else(|| outputs.values().next())
+                .or_else(|| outputs.values().next().as_deref())
                 .ok_or_else(|| {
                     CommanderError::InferenceFailed("no output tensor found".to_string())
                 })?;
-            let logits_tensor = logits
+            // ort rc15: try_extract_tensor returns (&Shape, &[f32]).
+            let (logits_shape, all_logits) = logits
                 .try_extract_tensor::<f32>()
                 .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
-            let shape = logits_tensor.shape();
-            if shape.len() < 3 {
+            let dims = logits_shape.dims();
+            if dims.len() < 3 {
                 return Err(CommanderError::InferenceFailed(format!(
                     "unexpected logits shape {:?}",
-                    shape
+                    dims
                 )));
             }
-            let vocab_size = shape[2] as usize;
-            let all_logits = logits_tensor.as_slice();
+            let vocab_size = dims[2];
             let last_logits =
                 &all_logits[(seq_len - 1) * vocab_size..][..vocab_size];
 

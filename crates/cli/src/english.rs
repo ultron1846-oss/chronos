@@ -46,7 +46,7 @@ I can answer questions in plain English about mathematics:
   * \"What day is it today?\"                  (date/time, UTC)
 
 Try \"who are you\" or \"how do you work\" to learn more about me.
-In the REPL, ":ai <request>" (or `chronos ask --ai "..."`) can route your
+In the REPL, \":ai <request>\" (or `chronos ask --ai \"...\"`) can route your
 request through a small optional local AI model first; without that
 model built/downloaded, the built-in English above handles it anyway.
 For everything else, I'll tell you honestly that I don't know.";
