@@ -1453,12 +1453,23 @@ fn arithmetic_answer(interner: &mut Interner, raw: &str, _lower: &str) -> Option
                 | "cubed" | "equals" | "square" | "root"
         ) || (is_number_word(w) && !matches!(*w, "a" | "an" | "and"))
     });
+    if std::env::var_os("CHRONOS_DEBUG").is_some() {
+        eprintln!(
+            "[arithmetic] candidate={:?} changed={} word_math={}",
+            candidate, changed, word_math
+        );
+    }
     if !changed && !word_math {
         // Not actually arithmetic-shaped (e.g. "Who wrote Hamlet?"):
         // stay out of the way so the caller can answer honestly.
         return None;
     }
-    let expr = try_parse_statement(interner, &candidate)?;
+    let Some(expr) = try_parse_statement(interner, &candidate) else {
+        if std::env::var_os("CHRONOS_DEBUG").is_some() {
+            eprintln!("[arithmetic] parse failed for candidate {:?}", candidate);
+        }
+        return None;
+    };
     if let Some(v) = eval_numeric(interner, expr) {
         return Some(format!(
             "{} = {}.",

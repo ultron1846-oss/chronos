@@ -4,7 +4,7 @@ expression = { term ~ (add_sub ~ term)* }
 term = { factor ~ (mul_div ~ factor)* }
 factor = { power }
 power = { atom ~ (power_op ~ atom)? }
-atom = { number | variable | function | group | derivative | integral | limit | matrix | piecewise }
+atom = { number | function | derivative | integral | limit | variable | group | matrix | piecewise }
 
 number = { float | integer }
 integer = { "-" ~ DIGIT+ | DIGIT+ }
