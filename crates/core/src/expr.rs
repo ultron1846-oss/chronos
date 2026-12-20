@@ -1,6 +1,6 @@
 // Expression DAG with hash-consing for efficient symbolic computation
 //
-// This is the heart of Ultron's symbolic engine. Every expression is interned
+// This is the heart of Chronos's symbolic engine. Every expression is interned
 // (hash-consed) so identical subexpressions share memory. This makes equality
 // checks O(1) and enables efficient pattern matching.
 //
@@ -18,11 +18,13 @@ use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
+use bincode::{Encode, Decode};
+use serde::{Deserialize, Serialize};
 
 /// Expression ID - compact reference to an interned expression
 ///
 /// Just a u32 wrapper. Cheap to copy, cheap to store. The real data lives in the Interner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Encode, Decode)]
 pub struct ExprId(pub u32);
 
 impl ExprId {
@@ -35,13 +37,19 @@ impl ExprId {
     }
 }
 
+impl fmt::Display for ExprId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ExprId({})", self.0)
+    }
+}
+
 /// Core expression enum - hash-consed via the interner
 ///
 /// Every variant is carefully designed for canonical representation:
 /// - Add/Mul are n-ary and sorted (commutativity handled automatically)
 /// - Sub/Div are sugar (a - b = a + (-b), a / b = a * b^-1)
 /// - Deriv/Integral/Limit carry variable info for calculus
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Expr {
     /// Variable symbol (x, y, z, etc.)
     Var(SymbolId),
@@ -78,7 +86,7 @@ pub enum Expr {
 }
 
 /// Limit direction
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum LimitDir {
     Plus,   // x → a⁺
     Minus,  // x → a⁻
@@ -86,8 +94,16 @@ pub enum LimitDir {
 }
 
 /// Wrapper for f64 to provide total ordering (required for Hash/Eq)
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialOrd, Serialize, Deserialize)]
 pub struct OrderedFloat(pub f64);
+
+impl PartialEq for OrderedFloat {
+    fn eq(&self, other: &Self) -> bool {
+        // Compare bit representation to match Hash implementation
+        // This distinguishes +0.0 and -0.0, satisfying Hash/Eq contract
+        self.0.to_bits() == other.0.to_bits()
+    }
+}
 
 impl Eq for OrderedFloat {}
 
@@ -149,7 +165,7 @@ impl Interner {
         if let Some(&id) = self.map.get(&expr) {
             return ExprId(id);
         }
-        let id = self.map.len() as u32;
+        let id = self.reverse.len() as u32;
         self.map.insert(expr.clone(), id);
         self.reverse.push(expr);
         ExprId(id)
@@ -189,6 +205,16 @@ impl Default for Interner {
     }
 }
 
+impl Clone for Interner {
+    fn clone(&self) -> Self {
+        Self {
+            arena: Bump::new(),
+            map: self.map.clone(),
+            reverse: self.reverse.clone(),
+        }
+    }
+}
+
 /// Expression builder for ergonomic construction
 ///
 /// Provides convenient methods to build expressions with automatic
@@ -197,6 +223,23 @@ impl Default for Interner {
 /// Joke: Builder pattern? More like "I'll build it myself" pattern.
 pub struct ExprBuilder<'a> {
     interner: &'a mut Interner,
+}
+
+impl<'a> ExprBuilder<'a> {
+    /// Get or create a SymbolId from a string (uses global symbol table)
+    pub fn symbol(&mut self, name: &str) -> SymbolId {
+        crate::symbol::intern(name)
+    }
+
+    /// Get a reference to the interner
+    pub fn interner(&self) -> &Interner {
+        self.interner
+    }
+
+    /// Get a mutable reference to the interner
+    pub fn interner_mut(&mut self) -> &mut Interner {
+        self.interner
+    }
 }
 
 impl<'a> ExprBuilder<'a> {
@@ -554,13 +597,23 @@ mod tests {
     #[test]
     fn test_hash_consing() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let y = intern("y");
-
-        let e1 = builder.add(&[builder.int(1), builder.var(x)]);
-        let e2 = builder.add(&[builder.int(1), builder.var(x)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let e1 = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
+        let e2 = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
 
         // Hash-consing should deduplicate
         assert_eq!(e1, e2);
@@ -569,11 +622,27 @@ mod tests {
     #[test]
     fn test_flatten_add() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let a = builder.add(&[builder.int(1), builder.var(x)]);
-        let b = builder.add(&[a, builder.int(2)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let a = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
+        let two = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(2)
+        };
+        let b = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[a, two])
+        };
 
         // Should be flattened to [1, 2, x]
         if let Expr::Add(args) = interner.get(b) {
@@ -586,10 +655,19 @@ mod tests {
     #[test]
     fn test_fold_expr() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.add(&[builder.int(1), builder.var(x)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
 
         // Count nodes
         let count = fold_expr(&interner, expr, |_, _, children| 1 + children.iter().sum::<usize>());

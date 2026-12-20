@@ -1,6 +1,6 @@
 //! Thermodynamics: Legendre transforms, equations of state, phase equilibria
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -25,7 +25,7 @@ pub fn legendre_transform(interner: Arc<Interner>, expr_id: ExprId, var: SymbolI
     // Ω = U - T*S - μ*N (Grand potential)
 
     // For generic Legendre transform: f*(p) = p*x - f(x) where p = df/dx
-    let deriv = ultron_calculus::differentiate(interner.clone(), expr_id, var);
+    let deriv = chronos_calculus::differentiate(interner.clone(), expr_id, var);
     let p_x = builder.mul(deriv, var);
     let transformed = builder.sub(p_x, expr_id);
 
@@ -358,7 +358,7 @@ pub mod statistical {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_legendre_transform() {

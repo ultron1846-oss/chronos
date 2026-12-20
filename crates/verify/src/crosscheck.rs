@@ -1,6 +1,6 @@
 // Cross-validation with external CAS (SymPy, Mathematica)
 
-use ultron_core::{Expr, ExprId, Interner};
+use chronos_core::{Expr, ExprId, Interner};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CrossCheckResult {
     pub expr: String,
-    pub ultron_result: String,
+    pub chronos_result: String,
     pub external_result: String,
     pub match_result: bool,
     pub external_system: String,
@@ -69,7 +69,7 @@ impl CrossChecker {
         expr: ExprId,
         system: &ExternalSystem,
     ) -> CrossCheckResult {
-        let ultron_result = ultron_core::to_ascii(interner, expr);
+        let chronos_result = chronos_core::to_ascii(interner, expr);
 
         let external_result = match system {
             ExternalSystem::SymPy => self.check_sympy(interner, expr),
@@ -79,11 +79,11 @@ impl CrossChecker {
             ExternalSystem::Custom(name) => self.check_custom(interner, expr, name),
         };
 
-        let match_result = self.compare_results(&ultron_result, &external_result);
+        let match_result = self.compare_results(&chronos_result, &external_result);
 
         CrossCheckResult {
-            expr: ultron_core::to_latex(interner, expr),
-            ultron_result,
+            expr: chronos_core::to_latex(interner, expr),
+            chronos_result,
             external_result,
             match_result,
             external_system: format!("{:?}", system),
@@ -93,22 +93,22 @@ impl CrossChecker {
     fn check_sympy(&self, interner: &Interner, expr: ExprId) -> String {
         // Would call SymPy via Python subprocess or RPC
         // For now, return placeholder
-        format!("sympy({})", ultron_core::to_ascii(interner, expr))
+        format!("sympy({})", chronos_core::to_ascii(interner, expr))
     }
 
     fn check_mathematica(&self, interner: &Interner, expr: ExprId) -> String {
         // Would call Mathematica via Wolfram Engine
-        format!("mathematica({})", ultron_core::to_ascii(interner, expr))
+        format!("mathematica({})", chronos_core::to_ascii(interner, expr))
     }
 
     fn check_maxima(&self, interner: &Interner, expr: ExprId) -> String {
         // Would call Maxima
-        format!("maxima({})", ultron_core::to_ascii(interner, expr))
+        format!("maxima({})", chronos_core::to_ascii(interner, expr))
     }
 
     fn check_sage(&self, interner: &Interner, expr: ExprId) -> String {
         // Would call SageMath
-        format!("sage({})", ultron_core::to_ascii(interner, expr))
+        format!("sage({})", chronos_core::to_ascii(interner, expr))
     }
 
     fn check_custom(&self, _interner: &Interner, _expr: ExprId, _name: &str) -> String {
@@ -139,13 +139,13 @@ pub fn numerical_cross_check(
     for (var_name, value) in test_points {
         // Substitute and evaluate numerically
         let substituted = substitute_var(interner, expr, var_name, value);
-        let ultron_val = evaluate_numerically(interner, &substituted);
+        let chronos_val = evaluate_numerically(interner, &substituted);
 
         // Compare with expected (would need expected values)
         let expected = 0.0; // Placeholder
-        let matches = (ultron_val - expected).abs() < 1e-10;
+        let matches = (chronos_val - expected).abs() < 1e-10;
 
-        results.push((var_name.clone(), ultron_val, expected, matches));
+        results.push((var_name.clone(), chronos_val, expected, matches));
     }
 
     results
@@ -201,7 +201,7 @@ pub fn batch_cross_check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_cross_check_config() {

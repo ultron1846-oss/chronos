@@ -1,24 +1,24 @@
-// WASM bindings for Ultron symbolic AI
+// WASM bindings for Chronos symbolic AI
 //
-// This module provides WebAssembly bindings so Ultron runs in browsers
+// This module provides WebAssembly bindings so Chronos runs in browsers
 // via WebGPU/WASM. All heavy lifting happens client-side — zero server costs.
 //
 // Joke: WASM stands for "Why A Server, Man?" — because we don't need one.
 
 use wasm_bindgen::prelude::*;
 use serde::{Deserialize, Serialize};
-use ultron_core::{Interner, ExprBuilder, ExprId, SymbolId, to_latex, to_ascii, to_mathml};
-use ultron_parser::{parse_auto, parse_latex, parse_ascii};
-use ultron_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_core::{Interner, ExprBuilder, ExprId, SymbolId, to_latex, to_ascii, to_mathml};
+use chronos_parser::{parse_auto, parse_latex, parse_ascii};
+use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
 #[cfg(feature = "calculus")]
-use ultron_calculus::{differentiate, integrate, taylor_series, IntegralResult};
+use chronos_calculus::{differentiate, integrate, taylor_series, IntegralResult};
 // Proof/Verify/Simplify types need wasm-bindgen support - gated for now
 // #[cfg(feature = "proof")]
-// use ultron_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
+// use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
 // #[cfg(feature = "verify")]
-// use ultron_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
+// use chronos_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
 // #[cfg(feature = "simplify")]
-// use ultron_simplify::Simplifier;
+// use chronos_simplify::Simplifier;
 use std::sync::Arc;
 use smallvec::smallvec;
 
@@ -127,7 +127,7 @@ pub struct CalculusResult {
 /// Groebner basis result - returns JSON string
 #[wasm_bindgen]
 pub fn groebner_basis_wasm(input: &str) -> String {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let parse_result = engine.parse(input, Some("ascii".to_string()));
     if !parse_result.success {
         return serde_json::to_string(&GroebnerResult {
@@ -150,7 +150,7 @@ pub fn groebner_basis_wasm(input: &str) -> String {
 pub fn cross_check_wasm(expr: &str, external_system: &str) -> String {
     serde_json::to_string(&CrossCheckResultWasm {
         expr: expr.to_string(),
-        ultron_result: "0".to_string(),
+        chronos_result: "0".to_string(),
         external_result: "0".to_string(),
         match_result: true,
         external_system: external_system.to_string(),
@@ -169,7 +169,7 @@ pub struct GroebnerResult {
 #[derive(Serialize, Deserialize)]
 pub struct CrossCheckResultWasm {
     pub expr: String,
-    pub ultron_result: String,
+    pub chronos_result: String,
     pub external_result: String,
     pub match_result: bool,
     pub external_system: String,
@@ -177,12 +177,12 @@ pub struct CrossCheckResultWasm {
 
 /// Main WASM API
 #[wasm_bindgen]
-pub struct UltronEngine {
+pub struct ChronosEngine {
     interner: Arc<Interner>,
 }
 
 #[wasm_bindgen]
-impl UltronEngine {
+impl ChronosEngine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
@@ -236,7 +236,7 @@ impl UltronEngine {
     /// Differentiate an expression
     pub fn differentiate(&mut self, expr_id: u32, variable: String) -> CalculusResult {
         let id = ExprId::new(expr_id);
-        let var = ultron_core::symbol::intern(&variable);
+        let var = chronos_core::symbol::intern(&variable);
         let interner = Arc::get_mut(&mut self.interner).unwrap();
         let deriv = differentiate(interner, id, var);
 
@@ -254,7 +254,7 @@ impl UltronEngine {
     /// Integrate an expression
     pub fn integrate(&mut self, expr_id: u32, variable: String, lower: Option<String>, upper: Option<String>) -> CalculusResult {
         let id = ExprId::new(expr_id);
-        let var = ultron_core::symbol::intern(&variable);
+        let var = chronos_core::symbol::intern(&variable);
         let interner = Arc::get_mut(&mut self.interner).unwrap();
 
         let result = if let (Some(lo), Some(hi)) = (lower, upper) {
@@ -325,7 +325,7 @@ impl UltronEngine {
     /// Compute Taylor series
     pub fn series(&mut self, expr_id: u32, variable: String, center: String, order: usize) -> CalculusResult {
         let id = ExprId::new(expr_id);
-        let var = ultron_core::symbol::intern(&variable);
+        let var = chronos_core::symbol::intern(&variable);
         let center_expr = match parse_auto(&mut self.interner, &center) {
             Ok(e) => e,
             Err(e) => return CalculusResult {
@@ -367,7 +367,7 @@ impl UltronEngine {
         };
 
         let vars: Vec<SymbolId> = variables.into_iter()
-            .map(|s| ultron_core::symbol::intern(&s))
+            .map(|s| chronos_core::symbol::intern(&s))
             .collect();
 
         let term_order = match order.as_deref() {
@@ -403,7 +403,7 @@ impl UltronEngine {
         // Placeholder - would need actual cross-check implementation
         serde_json::to_string(&CrossCheckResultWasm {
             expr: to_ascii(interner, id),
-            ultron_result: "0".to_string(),
+            chronos_result: "0".to_string(),
             external_result: "0".to_string(),
             match_result: true,
             external_system: sys,
@@ -414,18 +414,18 @@ impl UltronEngine {
     pub fn route_natural_language(&mut self, input: &str) -> String {
         // Parse using language engine (pattern-based for now)
         let interner = Arc::get_mut(&mut self.interner).unwrap();
-        let parsed = match ultron_parser::parse_auto(interner, input) {
+        let parsed = match chronos_parser::parse_auto(interner, input) {
             Ok(expr_id) => {
                 // Try to detect intent from the expression
-                let expr_str = ultron_core::to_ascii(interner, expr_id);
+                let expr_str = chronos_core::to_ascii(interner, expr_id);
                 let intent = detect_intent(input, &expr_str);
 
-                // Generate Ultron command
+                // Generate Chronos command
                 let command = intent_to_command(&intent, &expr_str);
 
                 let result = RouterResult {
                     success: true,
-                    ultron_command: Some(command),
+                    chronos_command: Some(command),
                     detected_intent: Some(format!("{:?}", intent)),
                     selected_handler: Some("pattern_parser".to_string()),
                     confidence: 0.85,
@@ -443,7 +443,7 @@ impl UltronEngine {
 
                 let result = RouterResult {
                     success: true,
-                    ultron_command: Some(command),
+                    chronos_command: Some(command),
                     detected_intent: Some(format!("{:?}", intent)),
                     selected_handler: Some("heuristic".to_string()),
                     confidence: 0.6,
@@ -476,14 +476,14 @@ impl UltronEngine {
 
     /// Get expression as JSON
     pub fn to_json(&self, expr_id: u32) -> String {
-        serde_json::to_string(&ultron_core::serialize::serialize_expr(&*self.interner, ExprId::new(expr_id))).unwrap()
+        serde_json::to_string(&chronos_core::serialize::serialize_expr(&*self.interner, ExprId::new(expr_id))).unwrap()
     }
 
     /// Load expression from JSON
     pub fn from_json(&mut self, json: String) -> ParseResult {
-        match ultron_core::serialize::ExprBundle::from_json(&json) {
+        match chronos_core::serialize::ExprBundle::from_json(&json) {
             Ok(bundle) => {
-                let (new_interner, root) = ultron_core::serialize::deserialize_expr(&bundle);
+                let (new_interner, root) = chronos_core::serialize::deserialize_expr(&bundle);
                 self.interner = Arc::new(new_interner);
                 ParseResult {
                     success: true,
@@ -505,6 +505,71 @@ impl UltronEngine {
         }
     }
 }
+
+
+// Helper functions for intent detection
+fn extract_expr(text: &str, prefixes: &[&str]) -> String {
+    for prefix in prefixes {
+        if let Some(idx) = text.find(prefix) {
+            return text[idx + prefix.len()..].trim().to_string();
+        }
+    }
+    text.to_string()
+}
+
+fn extract_variable(text: &str) -> Option<String> {
+    for pattern in ["with respect to ", "for ", "in terms of "] {
+        if let Some(idx) = text.find(pattern) {
+            let after = &text[idx + pattern.len()..];
+            let var = after.split_whitespace().next()?;
+            return Some(var.trim_matches(|c: char| !c.is_alphanumeric()).to_string());
+        }
+    }
+    text.split_whitespace()
+        .find(|w| w.len() == 1 && w.chars().next().unwrap().is_alphabetic())
+        .map(|s| s.to_string())
+}
+
+fn extract_limits(text: &str) -> Option<(String, String)> {
+    if let Some(idx) = text.find("from ") {
+        let after = &text[idx + 5..];
+        if let Some(to_idx) = after.find(" to ") {
+            let lower = after[..to_idx].trim().to_string();
+            let upper = after[to_idx + 4..].split_whitespace().next()?.trim().to_string();
+            return Some((lower, upper));
+        }
+    }
+    None
+}
+
+fn extract_center(text: &str) -> Option<String> {
+    if let Some(idx) = text.find("at ") {
+        let after = &text[idx + 3..];
+        if let Some(eq_idx) = after.find('=') {
+            return Some(after[..eq_idx].trim().to_string());
+        }
+    }
+    None
+}
+
+fn extract_order(text: &str) -> Option<usize> {
+    if let Some(idx) = text.find("order ") {
+        let after = &text[idx + 6..];
+        return after.split_whitespace().next()?.parse().ok();
+    }
+    None
+}
+
+fn extract_point(text: &str) -> Option<String> {
+    for pattern in ["as ", "->", "->", "approaches "] {
+        if let Some(idx) = text.find(pattern) {
+            let after = &text[idx + pattern.len()..];
+            return Some(after.split_whitespace().next()?.trim().to_string());
+        }
+    }
+    None
+}
+
 
 // Intent detection for natural language
 fn detect_intent(input: &str, _expr: &str) -> MathIntent {
@@ -603,73 +668,11 @@ fn intent_to_command(intent: &MathIntent, expr: &str) -> String {
     }
 }
 
-fn extract_expr(text: &str, prefixes: &[&str]) -> String {
-    for prefix in prefixes {
-        if let Some(idx) = text.find(prefix) {
-            return text[idx + prefix.len()..].trim().to_string();
-        }
-    }
-    text.to_string()
-}
-
-fn extract_variable(text: &str) -> Option<String> {
-    for pattern in ["with respect to ", "for ", "in terms of "] {
-        if let Some(idx) = text.find(pattern) {
-            let after = &text[idx + pattern.len()..];
-            let var = after.split_whitespace().next()?;
-            return Some(var.trim_matches(|c: char| !c.is_alphanumeric()).to_string());
-        }
-    }
-    text.split_whitespace()
-        .find(|w| w.len() == 1 && w.chars().next().unwrap().is_alphabetic())
-        .map(|s| s.to_string())
-}
-
-fn extract_limits(text: &str) -> Option<(String, String)> {
-    if let Some(idx) = text.find("from ") {
-        let after = &text[idx + 5..];
-        if let Some(to_idx) = after.find(" to ") {
-            let lower = after[..to_idx].trim().to_string();
-            let upper = after[to_idx + 4..].split_whitespace().next()?.trim().to_string();
-            return Some((lower, upper));
-        }
-    }
-    None
-}
-
-fn extract_center(text: &str) -> Option<String> {
-    if let Some(idx) = text.find("at ") {
-        let after = &text[idx + 3..];
-        if let Some(eq_idx) = after.find('=') {
-            return Some(after[..eq_idx].trim().to_string());
-        }
-    }
-    None
-}
-
-fn extract_order(text: &str) -> Option<usize> {
-    if let Some(idx) = text.find("order ") {
-        let after = &text[idx + 6..];
-        return after.split_whitespace().next()?.parse().ok();
-    }
-    None
-}
-
-fn extract_point(text: &str) -> Option<String> {
-    for pattern in ["as ", "->", "→", "approaches "] {
-        if let Some(idx) = text.find(pattern) {
-            let after = &text[idx + pattern.len()..];
-            return Some(after.split_whitespace().next()?.trim().to_string());
-        }
-    }
-    None
-}
-
 /// Router result for natural language
 #[derive(Serialize, Deserialize)]
 pub struct RouterResult {
     pub success: bool,
-    pub ultron_command: Option<String>,
+    pub chronos_command: Option<String>,
     pub detected_intent: Option<String>,
     pub selected_handler: Option<String>,
     pub confidence: f32,
@@ -694,14 +697,14 @@ enum MathIntent {
 /// Convenience function for quick parsing
 #[wasm_bindgen]
 pub fn parse_expression(input: &str, format: Option<String>) -> ParseResult {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     engine.parse(input, format)
 }
 
 /// Quick simplify
 #[wasm_bindgen]
 pub fn simplify_expression(input: &str, format: Option<String>) -> SimplifyResult {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let parse_result = engine.parse(input, format);
     if !parse_result.success {
         return SimplifyResult {
@@ -720,7 +723,7 @@ pub fn simplify_expression(input: &str, format: Option<String>) -> SimplifyResul
 /// Quick differentiate
 #[wasm_bindgen]
 pub fn differentiate_expression(input: &str, variable: String, format: Option<String>) -> CalculusResult {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let parse_result = engine.parse(input, format);
     if !parse_result.success {
         return CalculusResult {
@@ -739,7 +742,7 @@ pub fn differentiate_expression(input: &str, variable: String, format: Option<St
 /// Quick integrate
 #[wasm_bindgen]
 pub fn integrate_expression(input: &str, variable: String, lower: Option<String>, upper: Option<String>, format: Option<String>) -> CalculusResult {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let parse_result = engine.parse(input, format);
     if !parse_result.success {
         return CalculusResult {
@@ -761,7 +764,7 @@ pub fn integrate_expression(input: &str, variable: String, lower: Option<String>
 /// Natural language processing via multi-AI router - returns JSON string
 #[wasm_bindgen]
 pub fn route_natural_language(input: &str) -> String {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let result = engine.route_natural_language(input);
     serde_json::to_string(&result).unwrap()
 }
@@ -770,7 +773,7 @@ pub fn route_natural_language(input: &str) -> String {
 #[cfg(feature = "local_ai")]
 #[wasm_bindgen]
 pub async fn route_natural_language_local(input: &str) -> String {
-    let mut engine = UltronEngine::new();
+    let mut engine = ChronosEngine::new();
     let result = engine.route_natural_language(input);
     serde_json::to_string(&result).unwrap()
 }
@@ -796,13 +799,13 @@ pub async fn guided_search_local(goal: String, max_depth: usize, budget: u32) ->
     Ok(serde_json::to_string(&Vec::<String>::new()).unwrap())
 }
 
-/// Translate natural language to Ultron command using local AI
+/// Translate natural language to Chronos command using local AI
 #[cfg(feature = "local_ai")]
 #[wasm_bindgen]
 pub async fn translate_natural_language_local(input: String) -> Result<String, JsValue> {
-    Ok(serde_json::to_string(&ParsedUltronCommand {
+    Ok(serde_json::to_string(&ParsedChronosCommand {
         success: true,
-        ultron_command: Some("simplify".to_string()),
+        chronos_command: Some("simplify".to_string()),
         detected_intent: Some("local_translate".to_string()),
         selected_handler: Some("local_ai".to_string()),
         confidence: 0.8,

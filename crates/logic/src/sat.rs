@@ -1,6 +1,6 @@
 //! SAT solver integration
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -237,7 +237,7 @@ impl Default for SATSolver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_sat_solver_creation() {

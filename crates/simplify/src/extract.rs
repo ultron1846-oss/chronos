@@ -1,7 +1,7 @@
 // Expression extraction from e-graph
 
 use egg::{CostFunction, EGraph, Extractor, Id, Language, RecExpr};
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner};
 use std::collections::HashMap;
 
 /// Size-based cost function for extraction
@@ -238,8 +238,8 @@ pub fn expr_to_recexpr(interner: &Interner, expr: ExprId) -> RecExpr<Expr> {
 mod tests {
     use super::*;
     use egg::{EGraph, RecExpr};
-    use ultron_core::{Expr, Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Expr, Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_size_extractor() {

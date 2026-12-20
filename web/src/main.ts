@@ -18,7 +18,7 @@ async function bootstrap() {
     const app = new App();
     app.mount(document.getElementById('app')!);
   } catch (error) {
-    console.error('Failed to initialize Ultron:', error);
+    console.error('Failed to initialize Chronos:', error);
     loadingOverlay!.innerHTML = `
       <div style="text-align: center; color: var(--accent-error);">
         <h2>Failed to Load</h2>

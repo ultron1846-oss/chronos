@@ -1,6 +1,6 @@
 //! Dimensional analysis engine
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, SymbolTable};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, SymbolTable};
 use std::collections::HashMap;
 use std::sync::Arc;
 use thiserror::Error;
@@ -295,7 +295,7 @@ impl DimensionalAnalysis {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_dimension_arithmetic() {

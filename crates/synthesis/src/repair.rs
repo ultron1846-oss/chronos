@@ -1,6 +1,6 @@
 //! Program repair: semantic patches, angelic nondeterminism
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet};
 use super::{Program, super::SynthesisError};
@@ -253,7 +253,7 @@ impl Validator for DummyValidator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_repair_engine_creation() {

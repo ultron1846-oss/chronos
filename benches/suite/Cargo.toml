@@ -1,18 +1,18 @@
 [package]
-name = "ultron-benches"
+name = "chronos-benches"
 version = "0.1.0"
 edition = "2021"
-description = "Benchmark suite for Ultron symbolic AI"
+description = "Benchmark suite for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../../crates/core" }
-ultron-parser = { path = "../../crates/parser" }
-ultron-simplify = { path = "../../crates/simplify" }
-ultron-calculus = { path = "../../crates/calculus" }
-ultron-polynomial = { path = "../../crates/polynomial" }
-ultron-proof = { path = "../../crates/proof" }
-ultron-verify = { path = "../../crates/verify" }
+chronos-core = { path = "../../crates/core" }
+chronos-parser = { path = "../../crates/parser" }
+chronos-simplify = { path = "../../crates/simplify" }
+chronos-calculus = { path = "../../crates/calculus" }
+chronos-polynomial = { path = "../../crates/polynomial" }
+chronos-proof = { path = "../../crates/proof" }
+chronos-verify = { path = "../../crates/verify" }
 criterion = "0.5"
 serde = { workspace = true }
 serde_json = { workspace = true }

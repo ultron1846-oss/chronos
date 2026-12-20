@@ -1,4 +1,4 @@
-// LCF-style proof kernel and tactic language for Ultron symbolic AI
+// LCF-style proof kernel and tactic language for Chronos symbolic AI
 
 #![warn(missing_docs)]
 
@@ -15,31 +15,34 @@ pub mod fable;
 pub mod local_ai;
 
 pub use explain::{explain_proof, render_explanation, ExplainFormat, Explanation};
-pub use export::{export_theorem, import_certificate, verify_certificate, ExportFormat, Certificate};
+pub use export::{export_theorem, import_certificate, verify_certificate, ExportFormat};
 pub use kernel::{Kernel, Proof, Theorem, KernelError, Certificate as KernelCertificate};
-pub use linarith::{linarith, FourierMotzkin, LinIneq, Relation, LinArithExpr, expr_to_linarith, expr_to_linineq, extract_vars_from_expr, extract_vars_from_exprs, negate_inequality};
+pub use linarith::{linarith, FourierMotzkin, LinIneq, Relation, LinArithExpr, expr_to_linarith, expr_to_linineq, extract_vars_from_expr, extract_vars_from_exprs};
 pub use norm_num::{norm_num, NormNum};
-pub use ring_field::{ring_tactic, field_tactic, poly_eq, groebner_tactic, RingNormalizer, FieldNormalizer};
-pub use tactic::{TacticInterpreter, ProofBuilder, parse_tactic_script, Tactic, TacticState, Goal, TacticResult, ProofSketch, ProofStep};
+pub use ring_field::{ring_tactic, field_tactic, poly_eq, groebner_tactic};
+#[cfg(feature = "simplify")]
+pub use ring_field::{RingNormalizer, FieldNormalizer};
+pub use tactic::{TacticInterpreter, ProofBuilder, parse_tactic_script, Tactic, TacticState, Goal, TacticResult};
+pub use chronos_core::ProofStep;
 #[cfg(feature = "local_ai")]
-pub use local_ai::{LocalAIEngine, LocalAIConfig, LocalAIError, LocalModelType, ReasoningEffort, LocalAIReasoningResult, ParsedUltronCommand, LocalAIMessage};
+pub use local_ai::{LocalAIEngine, LocalAIConfig, LocalAIError, LocalModelType, ReasoningEffort, LocalAIReasoningResult, ParsedChronosCommand, LocalAIMessage};
 
-use ultron_core::{ExprId, Interner};
+use chronos_core::{ExprId, Interner};
 
 /// Prove a theorem using the kernel
-pub fn prove(kernel: &Kernel, proof: &Proof) -> Result<Theorem, super::kernel::KernelError> {
+pub fn prove(kernel: &mut Kernel, proof: &Proof) -> Result<Theorem, KernelError> {
     kernel.check(proof)
 }
 
 /// Create a proof certificate
-pub fn certify(theorem: Theorem) -> super::kernel::Certificate {
-    super::kernel::Certificate::from_theorem(theorem)
+pub fn certify(theorem: Theorem) -> KernelCertificate {
+    KernelCertificate::from_theorem(theorem)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_kernel_basic() {

@@ -1,6 +1,6 @@
 // Symbolic integration: Hermite reduction, Risch-Norman, Meijer G
 
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -18,7 +18,6 @@ pub enum IntegralResult {
 /// Integration context
 pub struct IntegrateContext<'a> {
     interner: &'a mut Interner,
-    builder: ExprBuilder<'a>,
     var: SymbolId,
     /// Cache for memoization
     cache: HashMap<ExprId, IntegralResult>,
@@ -26,10 +25,8 @@ pub struct IntegrateContext<'a> {
 
 impl<'a> IntegrateContext<'a> {
     pub fn new(interner: &'a mut Interner, var: SymbolId) -> Self {
-        let builder = ExprBuilder::new(interner);
         Self {
             interner,
-            builder,
             var,
             cache: HashMap::new(),
         }
@@ -51,17 +48,23 @@ impl<'a> IntegrateContext<'a> {
             Expr::Var(sym) => {
                 if sym == self.var {
                     // ∫ x dx = x²/2
-                    let x_sq = self.builder.pow(id, self.builder.int(2));
-                    let half = self.builder.rat(BigRational::new(BigInt::from(1), BigInt::from(2)));
-                    IntegralResult::Elementary(self.builder.mul(&[x_sq, half]))
+                    let mut builder = ExprBuilder::new(self.interner);
+                    let two = builder.int(2);
+                    let x_sq = builder.pow(id, two);
+                    let half = builder.rat(BigRational::new(BigInt::from(1), BigInt::from(2)));
+                    IntegralResult::Elementary(builder.mul(&[x_sq, half]))
                 } else {
                     // ∫ c dx = c*x
-                    IntegralResult::Elementary(self.builder.mul(&[id, self.builder.var(self.var)]))
+                    let mut builder = ExprBuilder::new(self.interner);
+                    let var_expr = builder.var(self.var);
+                    IntegralResult::Elementary(builder.mul(&[id, var_expr]))
                 }
             }
             Expr::Int(_) | Expr::Rat(_) | Expr::Float(_) => {
                 // ∫ c dx = c*x
-                IntegralResult::Elementary(self.builder.mul(&[id, self.builder.var(self.var)]))
+                let mut builder = ExprBuilder::new(self.interner);
+                let var_expr = builder.var(self.var);
+                IntegralResult::Elementary(builder.mul(&[id, var_expr]))
             }
             Expr::Add(args) => {
                 // ∫ (f + g) = ∫ f + ∫ g
@@ -74,7 +77,8 @@ impl<'a> IntegrateContext<'a> {
                         IntegralResult::Error(e) => return IntegralResult::Error(e),
                     }
                 }
-                IntegralResult::Elementary(self.builder.add(&results))
+                let mut builder = ExprBuilder::new(self.interner);
+                IntegralResult::Elementary(builder.add(&results))
             }
             Expr::Mul(args) => {
                 // Try to separate constant factors
@@ -89,15 +93,16 @@ impl<'a> IntegrateContext<'a> {
                             let n_i64: i64 = n.clone().try_into().unwrap_or(0);
                             if n_i64 == -1 {
                                 // ∫ 1/x dx = log(x)
-                                return IntegralResult::Elementary(self.builder.fun(
-                                    ultron_core::symbol::intern("log"),
-                                    &[id],
-                                ));
+                                let mut builder = ExprBuilder::new(self.interner);
+                                let log_name = chronos_core::symbol::intern("log");
+                                return IntegralResult::Elementary(builder.fun(log_name, &[id]));
                             }
                             let n_plus_1 = n_i64 + 1;
-                            let new_pow = self.builder.pow(base, self.builder.int(n_plus_1));
-                            let coeff = self.builder.rat(BigRational::new(BigInt::from(1), BigInt::from(n_plus_1)));
-                            return IntegralResult::Elementary(self.builder.mul(&[coeff, new_pow]));
+                            let mut builder = ExprBuilder::new(self.interner);
+                            let n_plus_1_expr = builder.int(n_plus_1);
+                            let new_pow = builder.pow(base, n_plus_1_expr);
+                            let coeff = builder.rat(BigRational::new(BigInt::from(1), BigInt::from(n_plus_1)));
+                            return IntegralResult::Elementary(builder.mul(&[coeff, new_pow]));
                         }
                     }
                 }
@@ -109,10 +114,10 @@ impl<'a> IntegrateContext<'a> {
                     "sin" => {
                         // ∫ sin(x) dx = -cos(x)
                         if args.len() == 1 && self.is_var(args[0]) {
-                            IntegralResult::Elementary(self.builder.neg(self.builder.fun(
-                                ultron_core::symbol::intern("cos"),
-                                &[args[0]],
-                            )))
+                            let mut builder = ExprBuilder::new(self.interner);
+                            let cos_name = chronos_core::symbol::intern("cos");
+                            let cos_u = builder.fun(cos_name, &[args[0]]);
+                            IntegralResult::Elementary(builder.neg(cos_u))
                         } else {
                             IntegralResult::NonElementary
                         }
@@ -120,10 +125,9 @@ impl<'a> IntegrateContext<'a> {
                     "cos" => {
                         // ∫ cos(x) dx = sin(x)
                         if args.len() == 1 && self.is_var(args[0]) {
-                            let sin_fun = self.builder.fun(
-                                ultron_core::symbol::intern("sin"),
-                                &[args[0]],
-                            );
+                            let mut builder = ExprBuilder::new(self.interner);
+                            let sin_name = chronos_core::symbol::intern("sin");
+                            let sin_fun = builder.fun(sin_name, &[args[0]]);
                             IntegralResult::Elementary(sin_fun)
                         } else {
                             IntegralResult::NonElementary
@@ -141,8 +145,9 @@ impl<'a> IntegrateContext<'a> {
                         // ∫ log(x) dx = x*log(x) - x
                         if args.len() == 1 && self.is_var(args[0]) {
                             let x = args[0];
-                            let x_log_x = self.builder.mul(&[x, id]);
-                            IntegralResult::Elementary(self.builder.sub(x_log_x, x))
+                            let mut builder = ExprBuilder::new(self.interner);
+                            let x_log_x = builder.mul(&[x, id]);
+                            IntegralResult::Elementary(builder.sub(x_log_x, x))
                         } else {
                             IntegralResult::NonElementary
                         }
@@ -150,10 +155,11 @@ impl<'a> IntegrateContext<'a> {
                     "sqrt" => {
                         // ∫ sqrt(x) dx = (2/3) * x^(3/2)
                         if args.len() == 1 && self.is_var(args[0]) {
-                            let three_half = self.builder.rat(BigRational::new(BigInt::from(3), BigInt::from(2)));
-                            let x_pow = self.builder.pow(args[0], three_half);
-                            let coeff = self.builder.rat(BigRational::new(BigInt::from(2), BigInt::from(3)));
-                            IntegralResult::Elementary(self.builder.mul(&[coeff, x_pow]))
+                            let mut builder = ExprBuilder::new(self.interner);
+                            let three_half = builder.rat(BigRational::new(BigInt::from(3), BigInt::from(2)));
+                            let x_pow = builder.pow(args[0], three_half);
+                            let coeff = builder.rat(BigRational::new(BigInt::from(2), BigInt::from(3)));
+                            IntegralResult::Elementary(builder.mul(&[coeff, x_pow]))
                         } else {
                             IntegralResult::NonElementary
                         }
@@ -177,7 +183,7 @@ impl<'a> IntegrateContext<'a> {
     }
 
     fn function_name(&self, sym: SymbolId) -> &'static str {
-        ultron_core::symbol::symbol_str(sym)
+        chronos_core::symbol::symbol_str(sym)
     }
 
     fn is_var(&self, id: ExprId) -> bool {
@@ -240,21 +246,22 @@ pub fn hermite_reduce(interner: &mut Interner, expr: ExprId, var: SymbolId) -> (
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_integrate_var() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.var(x);
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
 
         let result = integrate(&mut interner, expr, x);
         match result {
             IntegralResult::Elementary(e) => {
-                let ascii = ultron_core::to_ascii(&interner, e);
+                let ascii = chronos_core::to_ascii(&interner, e);
                 // Should contain x^2/2
                 assert!(ascii.contains("x") && ascii.contains("2"));
             }
@@ -265,15 +272,16 @@ mod tests {
     #[test]
     fn test_integrate_const() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.int(5);
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(5)
+        };
 
         let result = integrate(&mut interner, expr, x);
         match result {
             IntegralResult::Elementary(e) => {
-                let ascii = ultron_core::to_ascii(&interner, e);
+                let ascii = chronos_core::to_ascii(&interner, e);
                 // Should be 5*x
                 assert!(ascii.contains("5") && ascii.contains("x"));
             }
@@ -284,18 +292,20 @@ mod tests {
     #[test]
     fn test_integrate_sin() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.fun(
-            ultron_core::symbol::intern("sin"),
-            &[builder.var(x)],
-        );
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            let var_x = builder.var(x);
+            builder.fun(
+                chronos_core::symbol::intern("sin"),
+                &[var_x],
+            )
+        };
 
         let result = integrate(&mut interner, expr, x);
         match result {
             IntegralResult::Elementary(e) => {
-                let ascii = ultron_core::to_ascii(&interner, e);
+                let ascii = chronos_core::to_ascii(&interner, e);
                 // Should be -cos(x)
                 assert!(ascii.contains("cos"));
             }
@@ -306,18 +316,20 @@ mod tests {
     #[test]
     fn test_integrate_cos() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.fun(
-            ultron_core::symbol::intern("cos"),
-            &[builder.var(x)],
-        );
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            let var_x = builder.var(x);
+            builder.fun(
+                chronos_core::symbol::intern("cos"),
+                &[var_x],
+            )
+        };
 
         let result = integrate(&mut interner, expr, x);
         match result {
             IntegralResult::Elementary(e) => {
-                let ascii = ultron_core::to_ascii(&interner, e);
+                let ascii = chronos_core::to_ascii(&interner, e);
                 // Should be sin(x)
                 assert!(ascii.contains("sin"));
             }
@@ -328,18 +340,20 @@ mod tests {
     #[test]
     fn test_integrate_exp() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.fun(
-            ultron_core::symbol::intern("exp"),
-            &[builder.var(x)],
-        );
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            let var_x = builder.var(x);
+            builder.fun(
+                chronos_core::symbol::intern("exp"),
+                &[var_x],
+            )
+        };
 
         let result = integrate(&mut interner, expr, x);
         match result {
             IntegralResult::Elementary(e) => {
-                let ascii = ultron_core::to_ascii(&interner, e);
+                let ascii = chronos_core::to_ascii(&interner, e);
                 // Should be exp(x)
                 assert!(ascii.contains("exp"));
             }

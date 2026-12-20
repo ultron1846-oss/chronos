@@ -153,11 +153,11 @@ pub fn cantor_zassenhaus(_poly: &Polynomial, _prime: &BigInt) -> Vec<Polynomial>
 mod tests {
     use super::*;
     use super::arithmetic::*;
-    use ultron_core::SymbolId;
+    use chronos_core::SymbolId;
 
     #[test]
     fn test_derivative() {
-        let x = SymbolId::new(ultron_core::symbol::intern("x"));
+        let x = SymbolId::new(chronos_core::symbol::intern("x"));
         let mut p = Polynomial::new(vec![x]);
         p.terms.insert(Monomial::new(vec![2]), Coeff::Int(BigInt::from(3))); // 3x²
 

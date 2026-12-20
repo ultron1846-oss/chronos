@@ -1,6 +1,6 @@
 //! Temporal logic: LTL, CTL model checking
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, VecDeque};
 use thiserror::Error;
@@ -374,7 +374,7 @@ pub fn k_induction_ltl(model: &KripkeModel, formula: LTLFormula, k: usize) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_kripke_model() {

@@ -1,13 +1,13 @@
 [package]
-name = "ultron-calculus"
+name = "chronos-calculus"
 version = "0.1.0"
 edition = "2021"
-description = "Calculus operations for Ultron symbolic AI"
+description = "Calculus operations for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-simplify = { path = "../simplify", optional = true }
+chronos-core = { path = "../core" }
+chronos-simplify = { path = "../simplify", optional = true }
 num-bigint = { workspace = true }
 num-rational = { workspace = true }
 num-traits = { workspace = true }

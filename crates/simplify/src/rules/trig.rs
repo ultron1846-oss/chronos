@@ -1,7 +1,7 @@
 // Trigonometric rewrite rules
 
 use egg::{rewrite as rw, Rewrite};
-use ultron_core::Expr;
+use chronos_core::Expr;
 
 /// Trigonometric identities
 pub fn trig_rules() -> Vec<Rewrite<Expr, ()>> {
@@ -65,7 +65,7 @@ pub fn trig_rules() -> Vec<Rewrite<Expr, ()>> {
 mod tests {
     use super::*;
     use egg::{EGraph, Runner};
-    use ultron_core::Expr;
+    use chronos_core::Expr;
 
     #[test]
     fn test_trig_rules_compile() {

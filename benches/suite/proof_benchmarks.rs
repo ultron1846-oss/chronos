@@ -1,10 +1,10 @@
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::sync::Arc;
 use std::time::Duration;
-use ultron_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
-use ultron_parser::parse_auto;
-use ultron_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
-use ultron_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
+use chronos_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
+use chronos_parser::parse_auto;
+use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
+use chronos_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
 use walkdir::WalkDir;
 use serde::Deserialize;
 

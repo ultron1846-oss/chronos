@@ -1,0 +1,204 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Chronos",
+  "version": "0.1.0",
+  "identifier": "com.chronos.app",
+  "build": {
+    "beforeDevCommand": "",
+    "beforeBuildCommand": "",
+    "devPath": "http://localhost:1420",
+    "distDir": "../web/dist",
+    "withGlobalTauri": true
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Chronos Symbolic AI",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true,
+        "decorations": true,
+        "transparent": false,
+        "visible": true,
+        "focus": true,
+        "hiddenTitle": false,
+        "titleBarStyle": "visible",
+        "label": "main",
+        "url": "index.html",
+        "fileDropEnabled": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' data: blob:; script-src 'self' 'unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://localhost:8080 ws://localhost:8080; worker-src 'self' blob:; frame-src 'self';"
+    },
+    "macOSPrivateApi": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": [
+      "sidecar/chronos"
+    ],
+    "externalBin": [
+      "sidecar/chronos"
+    ],
+    "copyright": "Copyright © 2024 Chronos Contributors",
+    "category": "DeveloperTool",
+    "shortDescription": "Zero-cost in-browser AI for math proofs",
+    "longDescription": "Chronos Symbolic AI - Zero-cost, browser-native theorem prover and Computer Algebra System",
+    "deb": {
+      "depends": [
+        "libwebkit2gtk-4.1-0",
+        "libayatana-appindicator3-1",
+        "librsvg2-common"
+      ]
+    },
+    "macOS": {
+      "frameworks": [],
+      "minimumSystemVersion": "10.15",
+      "exceptionDomain": "",
+      "signingIdentity": "-",
+      "providerShortName": "",
+      "entitlements": null,
+      "infoPlist": {
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Chronos File",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": [
+              "com.chronos.chronos"
+            ]
+          }
+        ],
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.chronos.chronos",
+            "UTTypeDescription": "Chronos Proof File",
+            "UTTypeConformsTo": [
+              "public.text"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "chronos"
+              ],
+              "public.mime-type": "application/x.chronos"
+            }
+          }
+        ],
+        "LSMinimumSystemVersion": "10.15"
+      }
+    },
+    "windows": {
+      "certificateThumbprint": "",
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "",
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "allowDowngrades": false,
+      "fileAssociations": [
+        {
+          "ext": "chronos",
+          "name": "Chronos Proof File",
+          "description": "Chronos symbolic AI proof file",
+          "progId": "Chronos.File",
+          "iconPath": "icons/icon.ico"
+        }
+      ],
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installerHeaderIcon": "icons/icon.ico",
+        "allowElevation": true,
+        "oneClick": false,
+        "perMachine": true
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libayatana-appindicator3-1",
+          "librsvg2-common"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "fileAssociations": [
+        {
+          "ext": "chronos",
+          "name": "Chronos Proof File",
+          "mimeType": "application/x.chronos",
+          "iconName": "chronos",
+          "desktopEntry": {
+            "Categories": "Development;Education;Science;Math;"
+          }
+        }
+      ]
+    }
+  },
+  "plugins": {
+    "shell": {
+      "open": true
+    },
+    "dialog": {
+      "open": true,
+      "save": true
+    },
+    "fs": {
+      "all": true,
+      "readFile": true,
+      "writeFile": true,
+      "readDir": true,
+      "copyFile": true,
+      "createDir": true,
+      "removeFile": true,
+      "removeDir": true,
+      "renameFile": true,
+      "exists": true
+    },
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/farsh/chronos/releases/latest/download/{{target}}/{{current_version}}.json"
+      ],
+      "active": true,
+      "dialog": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IGQ0NzI2MzM3MmM3Y2Y3M2M7dXJpZCBwdWJsaWMga2V5OiA5MzQ4N0U3QzZGM0Y5Q0ZFRjhGQUZFRkI3RjhFQjEwODk3M0Y3RjVFNzI3RUZDNzNFQzU2NzM4QzY3NjQ5N0Y5Njc="
+    },
+    "os": {
+      "all": true
+    },
+    "clipboard": {
+      "all": true
+    },
+    "globalShortcut": {
+      "all": true
+    },
+    "notification": {
+      "all": true
+    },
+    "process": {
+      "all": true
+    },
+    "store": {
+      "all": true
+    },
+    "trayIcon": {
+      "all": true
+    }
+  }
+}

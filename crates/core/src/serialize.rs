@@ -8,9 +8,10 @@ use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 use std::collections::HashMap;
+use bincode::config::standard as bincode_standard;
 
 /// Serializable expression (without interner references)
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub enum SExpr {
     Var(String), // Symbol name
     Int(String), // BigInt as decimal string
@@ -30,7 +31,7 @@ pub enum SExpr {
     Piecewise(Vec<(u32, u32)>), // (cond, body) pairs
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub enum LimitDir {
     Plus,
     Minus,
@@ -38,7 +39,7 @@ pub enum LimitDir {
 }
 
 /// Serialized expression bundle
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct ExprBundle {
     pub expressions: Vec<SExpr>,
     pub root: u32,
@@ -58,15 +59,15 @@ impl ExprBundle {
     }
 
     pub fn to_bincode(&self) -> Vec<u8> {
-        bincode::serialize(self).unwrap()
+        bincode::encode_to_vec(self, bincode_standard()).unwrap()
     }
 
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
     }
 
-    pub fn from_bincode(bytes: &[u8]) -> Result<Self, bincode::Error> {
-        bincode::deserialize(bytes)
+    pub fn from_bincode(bytes: &[u8]) -> Result<Self, bincode::error::DecodeError> {
+        bincode::decode_from_slice(bytes, bincode_standard()).map(|(v, _)| v)
     }
 }
 
@@ -276,15 +277,25 @@ pub fn deserialize_expr(bundle: &ExprBundle) -> (crate::expr::Interner, ExprId) 
 mod tests {
     use super::*;
     use crate::expr::{ExprBuilder, Interner};
+    use crate::pretty::to_ascii;
     use crate::symbol::intern;
 
     #[test]
     fn test_serialize_deserialize() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.add(&[builder.int(1), builder.var(x)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
 
         let bundle = serialize_expr(&interner, expr);
         let (new_interner, new_root) = deserialize_expr(&bundle);
@@ -295,10 +306,19 @@ mod tests {
     #[test]
     fn test_json_roundtrip() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.mul(&[builder.int(2), builder.var(x)]);
+        let two = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(2)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.mul(&[two, var_x])
+        };
 
         let bundle = serialize_expr(&interner, expr);
         let json = bundle.to_json();
@@ -311,10 +331,19 @@ mod tests {
     #[test]
     fn test_bincode_roundtrip() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.pow(builder.var(x), builder.int(3));
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let three = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(3)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.pow(var_x, three)
+        };
 
         let bundle = serialize_expr(&interner, expr);
         let bytes = bundle.to_bincode();

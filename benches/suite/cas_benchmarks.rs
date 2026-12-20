@@ -1,11 +1,11 @@
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::sync::Arc;
 use std::time::Duration;
-use ultron_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
-use ultron_parser::{parse_auto, parse_latex};
-use ultron_simplify::Simplifier;
-use ultron_calculus::{differentiate, integrate, taylor_series, IntegralResult};
-use ultron_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
+use chronos_parser::{parse_auto, parse_latex};
+use chronos_simplify::Simplifier;
+use chronos_calculus::{differentiate, integrate, taylor_series, IntegralResult};
+use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
 use walkdir::WalkDir;
 use serde::Deserialize;
 

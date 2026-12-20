@@ -1,6 +1,6 @@
 //! CEGIS (Counterexample-Guided Inductive Synthesis)
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::HashMap;
 use super::{Spec, Example, Value, Program, super::SynthesisError};
@@ -226,7 +226,7 @@ impl Synthesizer for DummySynthesizer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_cegis_structure() {

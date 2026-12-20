@@ -1,4 +1,4 @@
-//! Neural augmentation for Ultron: ONNX Runtime, tactic prediction, premise selection,
+//! Neural augmentation for Chronos: ONNX Runtime, tactic prediction, premise selection,
 //! language understanding, multi-AI routing, and LOCAL AI (free, in-browser).
 //!
 //! This crate provides AI-assisted theorem proving:
@@ -22,9 +22,10 @@ pub mod language;
 pub mod router;
 #[cfg(feature = "fable")]
 pub mod fable;
+#[cfg(feature = "local_ai")]
 pub mod local_ai;
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -38,11 +39,15 @@ pub enum NeuralError {
     QuantizationFailed(String),
     #[error("Invalid input: {0}")]
     InvalidInput(String),
+    #[cfg(feature = "local_ai")]
     #[error("Local AI error: {0}")]
     LocalAIError(#[from] local_ai::LocalAIError),
 }
 
-pub use local_ai::ParsedUltronCommand;
+#[cfg(feature = "local_ai")]
+pub use local_ai::ParsedChronosCommand;
+#[cfg(feature = "local_ai")]
+pub use local_ai::LocalAI;
 
 /// Main neural engine orchestrating all AI components
 pub struct NeuralEngine {
@@ -52,7 +57,8 @@ pub struct NeuralEngine {
     guided_search: guided_search::GuidedSearch,
     language: language::LanguageEngine,
     router: router::MultiAiRouter,
-    local_ai: Option<local_ai::LocalAIEngine>,
+    #[cfg(feature = "local_ai")]
+    local_ai: Option<Box<dyn LocalAI>>,
 }
 
 impl NeuralEngine {
@@ -67,6 +73,7 @@ impl NeuralEngine {
             guided_search: guided_search::GuidedSearch::new(Arc::clone(&interner))?,
             language: language_engine,
             router,
+            #[cfg(feature = "local_ai")]
             local_ai: None,
         })
     }
@@ -74,21 +81,12 @@ impl NeuralEngine {
     /// Initialize the local AI engine (free, runs in-browser via WebGPU/WASM)
     ///
     /// Loads a quantized ONNX model for in-browser inference.
-    /// Only available when compiled for WASM target.
+    /// On native targets, uses a mock implementation for testing.
+    #[cfg(feature = "local_ai")]
     pub async fn init_local_ai(&mut self, config: local_ai::LocalAIConfig) -> Result<(), NeuralError> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let mut engine = local_ai::LocalAIEngine::new(config).await?;
-            engine.load().await?;
-            self.local_ai = Some(engine);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            // On non-WASM targets, local AI is not available
-            return Err(NeuralError::LocalAIError(local_ai::LocalAIError::ConfigError(
-                "Local AI engine only available in WASM target".to_string()
-            )));
-        }
+        let mut engine = local_ai::LocalAIEngine::new(config).await?;
+        engine.load().await?;
+        self.local_ai = Some(Box::new(engine));
         Ok(())
     }
 
@@ -101,10 +99,11 @@ impl NeuralEngine {
     }
 
     /// Predict tactics using local AI (free, runs in-browser)
+    #[cfg(feature = "local_ai")]
     pub async fn predict_tactic_local(
         &self,
         goal: ExprId,
-        context: &ultron_core::ReasoningContext,
+        context: &chronos_core::ReasoningContext,
         budget: u32,
     ) -> Result<Vec<local_ai::LocalAIReasoningResult>, NeuralError> {
         if let Some(ref engine) = self.local_ai {
@@ -117,12 +116,13 @@ impl NeuralEngine {
     }
 
     /// Select premises using local AI
+    #[cfg(feature = "local_ai")]
     pub async fn select_premises_local(
         &self,
         goal: ExprId,
         candidates: &[ExprId],
         k: usize,
-        context: &ultron_core::ReasoningContext,
+        context: &chronos_core::ReasoningContext,
     ) -> Result<Vec<ExprId>, NeuralError> {
         if let Some(ref engine) = self.local_ai {
             engine.select_premises_local(goal, candidates, k, context).await.map_err(NeuralError::LocalAIError)
@@ -134,12 +134,13 @@ impl NeuralEngine {
     }
 
     /// Guided search using local AI
+    #[cfg(feature = "local_ai")]
     pub async fn guided_search_local(
         &self,
         goal: ExprId,
         max_depth: usize,
         budget: u32,
-        context: &ultron_core::ReasoningContext,
+        context: &chronos_core::ReasoningContext,
     ) -> Result<Vec<String>, NeuralError> {
         if let Some(ref engine) = self.local_ai {
             engine.guided_search_local(goal, max_depth, budget, context).await.map_err(NeuralError::LocalAIError)
@@ -150,12 +151,13 @@ impl NeuralEngine {
         }
     }
 
-    /// Translate natural language to Ultron command using local AI
+    /// Translate natural language to Chronos command using local AI
+    #[cfg(feature = "local_ai")]
     pub async fn translate_natural_language_local(
         &self,
         text: &str,
-        context: &ultron_core::ReasoningContext,
-    ) -> Result<local_ai::ParsedUltronCommand, NeuralError> {
+        context: &chronos_core::ReasoningContext,
+    ) -> Result<local_ai::ParsedChronosCommand, NeuralError> {
         if let Some(ref engine) = self.local_ai {
             engine.translate_natural_language_local(text, context).await.map_err(NeuralError::LocalAIError)
         } else {
@@ -169,7 +171,7 @@ impl NeuralEngine {
         self.language.parse(text)
     }
 
-    /// Route through multiple AIs, get best Ultron command
+    /// Route through multiple AIs, get best Chronos command
     pub async fn route_and_translate(&self, text: &str) -> Result<router::RouterResult, crate::router::RouterError> {
         self.router.route(text).await
     }
@@ -219,7 +221,7 @@ impl Default for NeuralConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_neural_engine_creation() {

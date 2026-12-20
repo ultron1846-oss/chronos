@@ -1,6 +1,6 @@
 //! Automated planning: PDDL, SAT planning, temporal planning
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, VecDeque};
 use thiserror::Error;
@@ -389,7 +389,7 @@ pub mod htn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_simple_planning() {

@@ -1,6 +1,6 @@
 //! Ordinary Differential Equations: symbolic and numeric solving
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -350,7 +350,7 @@ pub mod special {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_ode_creation() {

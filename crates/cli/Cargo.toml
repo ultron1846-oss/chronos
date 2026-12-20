@@ -1,23 +1,35 @@
 [package]
-name = "ultron-cli"
+name = "chronos-cli"
 version = "0.1.0"
 edition = "2021"
-description = "CLI and WASM bindings for Ultron symbolic AI"
+description = "CLI and WASM bindings for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
+
 [lib]
+name = "chronos_cli"
 crate-type = ["cdylib", "rlib"]
 
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+bulk-memory,+mutable-globals,+nontrapping-float-to-int,+sign-ext,+reference-types,+simd128"]
+
+[[bin]]
+name = "chronos"
+path = "src/main.rs"
+required-features = ["cli"]
+
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-parser = { path = "../parser" }
-ultron-simplify = { path = "../simplify", optional = true }
-ultron-polynomial = { path = "../polynomial" }
-ultron-proof = { path = "../proof", optional = true }
-ultron-science = { path = "../science", optional = true }
-ultron-neural = { path = "../neural", optional = true }
-ultron-calculus = { path = "../calculus", optional = true }
-ultron-verify = { path = "../verify", optional = true }
+chronos-core = { path = "../core" }
+chronos-parser = { path = "../parser" }
+chronos-simplify = { path = "../simplify", optional = true }
+chronos-polynomial = { path = "../polynomial" }
+chronos-proof = { path = "../proof", optional = true }
+chronos-science = { path = "../science", optional = true }
+chronos-neural = { path = "../neural", optional = true }
+chronos-calculus = { path = "../calculus", optional = true }
+chronos-verify = { path = "../verify", optional = true }
 clap = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
@@ -30,15 +42,38 @@ js-sys = { workspace = true }
 console_error_panic_hook = { workspace = true }
 smallvec = { workspace = true }
 
+# Native-only dependencies (for Tauri sidecar)
+axum = { version = "0.7", optional = true }
+tower-http = { version = "0.5", features = ["fs"], optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "signal"], default-features = false, optional = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tauri = { version = "2", optional = true }
+
 [features]
 default = ["cli"]
 cli = []
-wasm = ["ultron-core/wasm", "ultron-parser/wasm", "ultron-polynomial/wasm"]
-calculus = ["ultron-calculus"]
-simplify = ["ultron-simplify"]
-proof = ["ultron-proof"]
-verify = ["ultron-verify"]
-neural = ["ultron-neural"]
-local_ai = ["ultron-proof/local_ai", "ultron-neural/local_ai"]
+
+# WASM feature groups for code splitting
+wasm_core = ["chronos-core/wasm", "chronos-parser/wasm", "chronos-polynomial/wasm"]
+wasm_calculus = ["wasm_core", "chronos-calculus"]
+wasm_proof = ["wasm_core", "chronos-proof"]
+wasm_verify = ["wasm_core", "chronos-verify"]
+wasm_neural = ["wasm_core", "chronos-neural"]
+wasm_local_ai = ["wasm_proof", "wasm_neural", "chronos-proof/local_ai", "chronos-neural/local_ai"]
+# wasm_full without neural (neural requires clang for onnxruntime-sys)
+wasm_full = ["wasm_calculus", "wasm_proof", "wasm_verify"]
+wasm_full_neural = ["wasm_full", "wasm_neural", "wasm_local_ai"]
+
+# Individual features (for backward compat)
+wasm = ["wasm_core"]
+calculus = ["chronos-calculus"]
+simplify = ["chronos-simplify"]
+proof = ["chronos-proof"]
+verify = ["chronos-verify"]
+neural = ["chronos-neural"]
+local_ai = ["chronos-proof/local_ai", "chronos-neural/local_ai"]
+tauri = ["dep:tauri", "neural", "chronos-neural/local_ai"]
+native_server = ["axum", "tower-http", "tokio"]
 [dev-dependencies]
 criterion = "0.5"

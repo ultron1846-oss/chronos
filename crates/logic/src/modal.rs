@@ -1,6 +1,6 @@
 //! Modal logic: K, T, S4, S5 via prefixed tableaux
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, VecDeque};
 use thiserror::Error;
@@ -366,7 +366,7 @@ pub mod multi_modal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_k_satisfiable() {

@@ -1,9 +1,10 @@
 // Special functions: Bessel, hypergeometric, Meijer G
 
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
+use smallvec::SmallVec;
 
 /// Special function kinds
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -141,7 +142,7 @@ impl MeijerG {
         z: ExprId,
     ) -> ExprId {
         // Store as a special function call
-        let fun_name = ultron_core::symbol::intern("meijer_g");
+        let fun_name = chronos_core::symbol::intern("meijer_g");
         let mut args = Vec::new();
         args.extend(a_upper);
         args.extend(a_lower);
@@ -171,7 +172,7 @@ impl HypergeometricPFQ {
         b_params: Vec<ExprId>,
         z: ExprId,
     ) -> ExprId {
-        let fun_name = ultron_core::symbol::intern("hypergeometric_pfq");
+        let fun_name = chronos_core::symbol::intern("hypergeometric_pfq");
         let mut args = Vec::new();
         args.extend(a_params);
         args.extend(b_params);
@@ -249,16 +250,18 @@ pub fn special_function_derivative(
         SpecialFunction::Erf => {
             // d/dz erf(z) = 2/√π * exp(-z²)
             let two = interner.intern(Expr::Int(BigInt::from(2)));
-            let sqrt_pi = interner.intern(Expr::Float(ultron_core::expr::OrderedFloat::new(std::f64::consts::PI.sqrt())));
+            let sqrt_pi = interner.intern(Expr::Float(chronos_core::expr::OrderedFloat::new(std::f64::consts::PI.sqrt())));
             let z = args[0];
-            let z_sq = interner.intern(Expr::Pow(z, interner.intern(Expr::Int(BigInt::from(2)))));
+            let two_int = interner.intern(Expr::Int(BigInt::from(2)));
+            let z_sq = interner.intern(Expr::Pow(z, two_int));
             let neg_z_sq = interner.intern(Expr::Neg(z_sq));
-            let exp_name = ultron_core::symbol::intern("exp");
+            let exp_name = chronos_core::symbol::intern("exp");
             let mut exp_args = SmallVec::new();
             exp_args.push(neg_z_sq);
             let exp = interner.intern(Expr::Fun(exp_name, exp_args));
             let mut builder = ExprBuilder::new(interner);
-            builder.div(builder.mul(&[two, exp]), sqrt_pi)
+            let mul_result = builder.mul(&[two, exp]);
+            builder.div(mul_result, sqrt_pi)
         }
         SpecialFunction::Gamma => {
             // d/dz Γ(z) = Γ(z) * ψ(z) (digamma)
@@ -325,8 +328,8 @@ pub fn eval_numeric(func: SpecialFunction, args: &[f64]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_special_function_names() {

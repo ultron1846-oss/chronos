@@ -1,6 +1,6 @@
 //! Neural-guided search for proof and synthesis
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, BinaryHeap};
 use std::cmp::Ordering;
@@ -472,14 +472,16 @@ pub mod astar {
     }
 }
 
-/// Neural-symbolic integration
+/// Neural-symbolic integration (requires proof feature)
+#[cfg(feature = "proof")]
 pub mod neural_symbolic {
     use super::*;
+    use chronos_proof::{TacticInterpreter, Kernel};
 
     pub struct NeuralSymbolicEngine {
         interner: Arc<Interner>,
         neural_search: GuidedSearch,
-        symbolic_engine: super::super::proof::TacticInterpreter,
+        symbolic_engine: TacticInterpreter,
     }
 
     impl NeuralSymbolicEngine {
@@ -487,8 +489,8 @@ pub mod neural_symbolic {
             Ok(Self {
                 interner: Arc::clone(&interner),
                 neural_search: GuidedSearch::new(Arc::clone(&interner))?,
-                symbolic_engine: super::super::proof::TacticInterpreter::new(
-                    super::super::proof::Kernel::new(Arc::clone(&interner))
+                symbolic_engine: TacticInterpreter::new(
+                    Kernel::new(Arc::clone(&interner))
                 ),
             })
         }
@@ -516,7 +518,7 @@ pub mod neural_symbolic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_guided_search_creation() {

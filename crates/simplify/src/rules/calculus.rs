@@ -1,7 +1,7 @@
 // Calculus rewrite rules (derivatives, integrals)
 
 use egg::{rewrite as rw, Rewrite};
-use ultron_core::Expr;
+use chronos_core::Expr;
 
 /// Calculus rewrite rules
 pub fn calculus_rules() -> Vec<Rewrite<Expr, ()>> {
@@ -96,7 +96,7 @@ fn not_equal(_a: &str, _b: &str) -> bool {
 mod tests {
     use super::*;
     use egg::{EGraph, Runner};
-    use ultron_core::Expr;
+    use chronos_core::Expr;
 
     #[test]
     fn test_calculus_rules_compile() {

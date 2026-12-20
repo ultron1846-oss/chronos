@@ -1,23 +1,30 @@
 [package]
-name = "ultron-proof"
+name = "chronos-proof"
 version = "0.1.0"
 edition = "2021"
-description = "LCF-style proof kernel and tactic language for Ultron symbolic AI"
+description = "LCF-style proof kernel and tactic language for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-simplify = { path = "../simplify", optional = true }
-ultron-polynomial = { path = "../polynomial" }
+chronos-core = { path = "../core" }
+chronos-simplify = { path = "../simplify", optional = true }
+chronos-polynomial = { path = "../polynomial" }
+chronos-parser = { path = "../parser" }
 thiserror = { workspace = true }
 indexmap = { workspace = true }
 smallvec = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 bincode = { workspace = true }
+base64 = "0.22"
 async-trait = { version = "0.1", optional = true }
 prusti-contracts = { workspace = true, optional = true }
 kani = { workspace = true, optional = true }
+num-bigint = { workspace = true }
+num-rational = { workspace = true }
+num-traits = { workspace = true }
+egg = { workspace = true }
+md5 = "0.7"
 
 [features]
 default = []
@@ -25,3 +32,4 @@ wasm = []
 verified = ["prusti-contracts", "kani"]
 fable = []
 local_ai = ["async-trait"]
+simplify = ["dep:chronos-simplify"]

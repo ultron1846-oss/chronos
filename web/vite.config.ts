@@ -4,16 +4,13 @@ import path from 'path';
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  plugins: [],
   build: {
     outDir: 'dist',
     target: 'es2020',
     minify: 'esbuild',
     rollupOptions: {
-      output: {
-        manualChunks: {
-          'ultron-wasm': ['../pkg/ultron_cli.js'],
-        },
-      },
+      external: ['@tauri-apps/api', '@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/api/tauri'],
     },
   },
   server: {
@@ -29,7 +26,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  optimizeDeps: {
-    exclude: ['../pkg/ultron_cli.js'],
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      external: ['@tauri-apps/api', '@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/api/tauri'],
+    },
   },
 });

@@ -1,6 +1,6 @@
 //! Tactic prediction using neural models
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -221,12 +221,14 @@ impl StructuralEncoder {
 }
 
 /// Transformer-based encoder (for when model is available)
+#[cfg(feature = "onnx")]
 pub struct TransformerEncoder {
     interner: Arc<Interner>,
     model_path: String,
     tokenizer: tokenizers::Tokenizer,
 }
 
+#[cfg(feature = "onnx")]
 impl TransformerEncoder {
     pub fn new(interner: Arc<Interner>, model_path: &str) -> Result<Self, TacticPredError> {
         let tokenizer = tokenizers::Tokenizer::from_file(model_path)
@@ -239,6 +241,7 @@ impl TransformerEncoder {
     }
 }
 
+#[cfg(feature = "onnx")]
 impl Encoder for TransformerEncoder {
     fn encode_goal(&self, goal: ExprId) -> Vec<f32> {
         let text = self.interner.to_string(goal);
@@ -315,7 +318,7 @@ pub struct FullPrediction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_tactic_predictor_creation() {

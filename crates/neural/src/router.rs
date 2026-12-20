@@ -1,4 +1,4 @@
-//! Multi-AI Router: Routes prompts to specialized handlers, translates to Ultron
+//! Multi-AI Router: Routes prompts to specialized handlers, translates to Chronos
 //!
 //! This module implements a fallback chain for natural language math processing:
 //! 1. Pattern parser (fast, always works, no ML)
@@ -10,7 +10,7 @@
 //!
 //! Joke: It's a router, not a rowter — it doesn't make coffee, just routes requests.
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -85,7 +85,8 @@ pub trait AiHandler: Send + Sync {
     fn name(&self) -> &str;
     fn can_handle(&self, intent: &language::MathIntent) -> bool;
     async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError>;
-    fn specialties(&self) -> &[String];
+    fn specialties(&self) -> Vec<String>;
+    fn priority(&self) -> u32 { 100 }
 }
 
 #[derive(Debug, Clone)]
@@ -93,7 +94,7 @@ pub struct HandlerResponse {
     pub handler_name: String,
     pub intent: language::MathIntent,
     pub confidence: f32,
-    pub ultron_command: Option<String>,
+    pub chronos_command: Option<String>,
     pub explanation: Option<String>,
     pub alternatives: Vec<String>,
     pub metadata: HashMap<String, String>,
@@ -117,34 +118,46 @@ impl AiHandler for PatternHandler {
             entities: self.extractor.extract(text),
         };
 
-        let ultron_cmd = language::command_to_ultron(&cmd)
+        let chronos_cmd = language::command_to_chronos(&cmd)
             .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
 
         Ok(HandlerResponse {
             handler_name: self.name().to_string(),
             intent: intent.clone(),
             confidence: cmd.confidence,
-            ultron_command: Some(ultron_cmd),
-            explanation: Some(format!("Parsed via pattern matching: {}", ultron_cmd)),
+            chronos_command: Some(chronos_cmd),
+            explanation: Some(format!("Parsed via pattern matching: {}", chronos_cmd)),
             alternatives: vec![],
             metadata: HashMap::new(),
         })
     }
 
-    fn specialties(&self) -> &[String] { &["all".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["all".to_string()] }
 }
 
 /// Mock handlers for other AI types (would be implemented with actual models)
 struct Phi35MiniHandler {
     model_path: Option<String>,
+    priority: u32,
+}
+
+impl Phi35MiniHandler {
+    fn new() -> Self {
+        Self {
+            model_path: std::env::var("PHI35_MINI_MODEL_PATH").ok(),
+            priority: 5,
+        }
+    }
 }
 
 /// Cloud backend handler for Google Colab
 /// Uses Colab's free GPU runtime via notebook API or direct HTTP calls
+#[cfg(feature = "fable")]
 struct ColabHandler {
     notebook_url: Option<String>,
     api_key: Option<String>,
     client: reqwest::Client,
+    priority: u32,
 }
 
 impl AiHandler for ColabHandler {
@@ -163,7 +176,12 @@ impl AiHandler for ColabHandler {
     }
 
     async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        // Convert to Ultron command via Colab notebook
+        if self.notebook_url.is_none() && self.api_key.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Colab not configured: set COLAB_NOTEBOOK_URL or COLAB_API_KEY".to_string()
+            ));
+        }
+
         let cmd = language::ParsedCommand {
             intent: intent.clone(),
             confidence: 0.95,
@@ -171,66 +189,44 @@ impl AiHandler for ColabHandler {
             entities: vec![],
         };
 
-        let ultron_cmd = language::command_to_ultron(&cmd)
+        let chronos_cmd = language::command_to_chronos(&cmd)
             .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
 
-        // If notebook URL is configured, send to Colab
-        let result = if let Some(url) = &self.notebook_url {
+        if let Some(url) = &self.notebook_url {
             self.call_colab_notebook(url, &cmd).await
         } else {
-            // Fallback to pattern-based parsing with high confidence
-            Ok(HandlerResponse {
-                handler_name: self.name().to_string(),
-                intent: intent.clone(),
-                confidence: 0.93,
-                ultron_command: Some(language::command_to_ultron(&cmd).unwrap_or_default()),
-                explanation: Some("Google Colab free GPU (T4/A100) - 12h sessions".to_string()),
-                alternatives: vec!["kaggle".to_string(), "hf".to_string()],
-                metadata: HashMap::from([
-                    ("provider".to_string(), "google_colab".to_string()),
-                    ("free_tier".to_string(), "true".to_string()),
-                    ("gpu".to_string(), "T4_or_A100".to_string()),
-                    ("session_limit".to_string(), "12h".to_string()),
-                ]),
-            })
-        };
-
-        result
+            Err(RouterError::HandlerFailed("Colab notebook URL not configured".to_string()))
+        }
     }
 
-    fn specialties(&self) -> &[String] { &["calculus".to_string(), "algebra".to_string(), "proofs".to_string(), "groebner".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["calculus".to_string(), "algebra".to_string(), "proofs".to_string(), "groebner".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl ColabHandler {
     fn new() -> Self {
         Self {
             notebook_url: std::env::var("COLAB_NOTEBOOK_URL").ok(),
             api_key: std::env::var("COLAB_API_KEY").ok(),
             client: reqwest::Client::new(),
+            priority: 10,
         }
     }
 
     async fn call_colab_notebook(&self, _url: &str, _cmd: &language::ParsedCommand) -> Result<HandlerResponse, RouterError> {
-        // In real implementation, would POST to Colab notebook endpoint
-        // For now, return pattern-based fallback
-        Ok(HandlerResponse {
-            handler_name: "colab".to_string(),
-            intent: language::MathIntent::Simplify { expr: "".to_string() }, // placeholder
-            confidence: 0.9,
-            ultron_command: Some("simplify".to_string()),
-            explanation: Some("Google Colab free GPU".to_string()),
-            alternatives: vec![],
-            metadata: HashMap::new(),
-        })
+        Err(RouterError::HandlerFailed("Colab integration not implemented".to_string()))
     }
 }
 
 /// Cloud handler for Kaggle Kernels
 /// Free GPU (P100/T4) with 30h/week limit
+#[cfg(feature = "fable")]
 struct KaggleHandler {
     username: Option<String>,
     api_token: Option<String>,
     client: reqwest::Client,
+    priority: u32,
 }
 
 impl AiHandler for KaggleHandler {
@@ -247,6 +243,12 @@ impl AiHandler for KaggleHandler {
     }
 
     async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
+        if self.api_token.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Kaggle not configured: set KAGGLE_API_TOKEN".to_string()
+            ));
+        }
+
         let cmd = language::ParsedCommand {
             intent: intent.clone(),
             confidence: 0.94,
@@ -254,41 +256,36 @@ impl AiHandler for KaggleHandler {
             entities: vec![],
         };
 
-        Ok(HandlerResponse {
-            handler_name: self.name().to_string(),
-            intent: intent.clone(),
-            confidence: 0.92,
-            ultron_command: Some(language::command_to_ultron(&cmd).unwrap_or_default()),
-            explanation: Some("Kaggle free GPU (P100/T4) - 30h/week".to_string()),
-            alternatives: vec!["colab".to_string(), "hf".to_string()],
-            metadata: HashMap::from([
-                ("provider".to_string(), "kaggle".to_string()),
-                ("free_tier".to_string(), "true".to_string()),
-                ("gpu".to_string(), "P100_or_T4".to_string()),
-                ("weekly_limit_hours".to_string(), "30".to_string()),
-            ]),
-        })
+        let chronos_cmd = language::command_to_chronos(&cmd)
+            .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
+
+        Err(RouterError::HandlerFailed("Kaggle integration not implemented".to_string()))
     }
 
-    fn specialties(&self) -> &[String] { &["calculus".to_string(), "algebra".to_string(), "groebner".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["calculus".to_string(), "algebra".to_string(), "groebner".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl KaggleHandler {
     fn new() -> Self {
         Self {
             username: std::env::var("KAGGLE_USERNAME").ok(),
             api_token: std::env::var("KAGGLE_API_TOKEN").ok(),
             client: reqwest::Client::new(),
+            priority: 20,
         }
     }
 }
 
 /// Hugging Face Inference API handler
 /// Free tier: 30k requests/month, GPUs available
+#[cfg(feature = "fable")]
 struct HuggingFaceHandler {
     api_token: Option<String>,
     client: reqwest::Client,
     model: String,
+    priority: u32,
 }
 
 impl AiHandler for HuggingFaceHandler {
@@ -305,6 +302,12 @@ impl AiHandler for HuggingFaceHandler {
     }
 
     async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
+        if self.api_token.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Hugging Face not configured: set HF_API_TOKEN".to_string()
+            ));
+        }
+
         let cmd = language::ParsedCommand {
             intent: intent.clone(),
             confidence: 0.9,
@@ -312,136 +315,126 @@ impl AiHandler for HuggingFaceHandler {
             entities: vec![],
         };
 
-        // Could call HF Inference API here for math models
-        // For now, return pattern-based with HF metadata
-        Ok(HandlerResponse {
-            handler_name: self.name().to_string(),
-            intent: intent.clone(),
-            confidence: 0.9,
-            ultron_command: Some(language::command_to_ultron(&cmd).unwrap_or_default()),
-            explanation: Some("Hugging Face Inference API - free tier 30k req/mo".to_string()),
-            alternatives: vec!["colab".to_string(), "kaggle".to_string()],
-            metadata: HashMap::from([
-                ("provider".to_string(), "huggingface".to_string()),
-                ("model".to_string(), self.model.clone()),
-                ("free_tier".to_string(), "30k_req_month".to_string()),
-            ]),
-        })
+        let chronos_cmd = language::command_to_chronos(&cmd)
+            .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
+
+        Err(RouterError::HandlerFailed("Hugging Face integration not implemented".to_string()))
     }
 
-    fn specialties(&self) -> &[String] { &["translation".to_string(), "calculus".to_string(), "algebra".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["translation".to_string(), "calculus".to_string(), "algebra".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl HuggingFaceHandler {
     fn new(model: Option<String>) -> Self {
         Self {
             api_token: std::env::var("HF_API_TOKEN").ok(),
             client: reqwest::Client::new(),
             model: model.unwrap_or_else(|| "microsoft/Phi-3.5-mini-instruct".to_string()),
+            priority: 30,
         }
     }
 }
 
 /// GitHub Models (free preview) handler
+#[cfg(feature = "fable")]
 struct GitHubModelsHandler {
     token: Option<String>,
     client: reqwest::Client,
+    priority: u32,
 }
 
 impl AiHandler for GitHubModelsHandler {
     fn name(&self) -> &str { "github_models" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        Ok(HandlerResponse {
-            handler_name: "github_models".to_string(),
-            intent: language::MathIntent::Simplify { expr: "".to_string() },
-            confidence: 0.85,
-            ultron_command: Some("simplify".to_string()),
-            explanation: Some("GitHub Models free preview (Phi-3, Llama-3, etc.)".to_string()),
-            alternatives: vec!["colab".to_string(), "kaggle".to_string()],
-            metadata: HashMap::from([
-                ("provider".to_string(), "github".to_string()),
-                ("free_tier".to_string(), "preview".to_string()),
-            ]),
-        })
+        if self.token.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "GitHub Models not configured: set GITHUB_TOKEN".to_string()
+            ));
+        }
+        Err(RouterError::HandlerFailed("GitHub Models integration not implemented".to_string()))
     }
-    fn specialties(&self) -> &[String] { &["general".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["general".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl GitHubModelsHandler {
     fn new() -> Self {
         Self {
             token: std::env::var("GITHUB_TOKEN").ok(),
             client: reqwest::Client::new(),
+            priority: 40,
         }
     }
 }
 
 /// Together.ai handler (free tier: $1 credit = ~1M tokens)
+#[cfg(feature = "fable")]
 struct TogetherAIHandler {
     api_key: Option<String>,
     client: reqwest::Client,
+    priority: u32,
 }
 
 impl AiHandler for TogetherAIHandler {
     fn name(&self) -> &str { "together_ai" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        Ok(HandlerResponse {
-            handler_name: "together_ai".to_string(),
-            intent: language::MathIntent::Simplify { expr: "".to_string() },
-            confidence: 0.88,
-            ultron_command: Some("simplify".to_string()),
-            explanation: Some("Together.ai free tier $1 credit".to_string()),
-            alternatives: vec!["colab".to_string(), "hf".to_string()],
-            metadata: HashMap::from([
-                ("provider".to_string(), "together_ai".to_string()),
-                ("free_credit".to_string(), "1USD".to_string()),
-            ]),
-        })
+        if self.api_key.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Together.ai not configured: set TOGETHER_API_KEY".to_string()
+            ));
+        }
+        Err(RouterError::HandlerFailed("Together.ai integration not implemented".to_string()))
     }
-    fn specialties(&self) -> &[String] { &["general".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["general".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl TogetherAIHandler {
     fn new() -> Self {
         Self {
             api_key: std::env::var("TOGETHER_API_KEY").ok(),
             client: reqwest::Client::new(),
+            priority: 50,
         }
     }
 }
 
 /// Replicate handler (free tier available)
+#[cfg(feature = "fable")]
 struct ReplicateHandler {
     api_token: Option<String>,
     client: reqwest::Client,
+    priority: u32,
 }
 
 impl AiHandler for ReplicateHandler {
     fn name(&self) -> &str { "replicate" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        Ok(HandlerResponse {
-            handler_name: "replicate".to_string(),
-            intent: language::MathIntent::Simplify { expr: "".to_string() },
-            confidence: 0.87,
-            ultron_command: Some("simplify".to_string()),
-            explanation: Some("Replicate free tier available".to_string()),
-            alternatives: vec!["together_ai".to_string(), "hf".to_string()],
-            metadata: HashMap::from([
-                ("provider".to_string(), "replicate".to_string()),
-            ]),
-        })
+        if self.api_token.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Replicate not configured: set REPLICATE_API_TOKEN".to_string()
+            ));
+        }
+        Err(RouterError::HandlerFailed("Replicate integration not implemented".to_string()))
     }
-    fn specialties(&self) -> &[String] { &["general".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["general".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
+#[cfg(feature = "fable")]
 impl ReplicateHandler {
     fn new() -> Self {
         Self {
             api_token: std::env::var("REPLICATE_API_TOKEN").ok(),
             client: reqwest::Client::new(),
+            priority: 60,
         }
     }
 }
@@ -459,34 +452,23 @@ impl AiHandler for Phi35MiniHandler {
         )
     }
 
-    fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        // In real implementation, would call ONNX model
-        // For now, return enhanced pattern response
-        let cmd = language::ParsedCommand {
-            intent: intent.clone(),
-            confidence: 0.92,
-            original_text: text.to_string(),
-            entities: vec![],
-        };
-
-        let ultron_cmd = language::command_to_ultron(&cmd)
-            .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
-
-        Ok(HandlerResponse {
-            handler_name: self.name().to_string(),
-            intent: intent.clone(),
-            confidence: 0.92,
-            ultron_command: Some(ultron_cmd),
-            explanation: Some("Enhanced understanding via Phi-3.5-mini".to_string()),
-            alternatives: vec!["alternative_approach".to_string()],
-            metadata: HashMap::new(),
-        })
+    async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
+        if self.model_path.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "Phi-3.5-mini not configured: set model_path".to_string()
+            ));
+        }
+        Err(RouterError::HandlerFailed("Phi-3.5-mini ONNX integration not implemented".to_string()))
     }
 
-    fn specialties(&self) -> &[String] { &["calculus".to_string(), "algebra".to_string(), "proofs".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["calculus".to_string(), "algebra".to_string(), "proofs".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
 }
 
-struct CodeLlamaHandler;
+struct CodeLlamaHandler {
+    model_path: Option<String>,
+    priority: u32,
+}
 
 impl AiHandler for CodeLlamaHandler {
     fn name(&self) -> &str { "codellama" }
@@ -498,29 +480,26 @@ impl AiHandler for CodeLlamaHandler {
         )
     }
 
-    fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
-        let cmd = language::ParsedCommand {
-            intent: intent.clone(),
-            confidence: 0.88,
-            original_text: text.to_string(),
-            entities: vec![],
-        };
-
-        let ultron_cmd = language::command_to_ultron(&cmd)
-            .map_err(|e| RouterError::TranslationFailed(e.to_string()))?;
-
-        Ok(HandlerResponse {
-            handler_name: self.name().to_string(),
-            intent: intent.clone(),
-            confidence: 0.88,
-            ultron_command: Some(ultron_cmd),
-            explanation: Some("Code synthesis approach via CodeLlama".to_string()),
-            alternatives: vec![],
-            metadata: HashMap::new(),
-        })
+    async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
+        if self.model_path.is_none() {
+            return Err(RouterError::HandlerFailed(
+                "CodeLlama not configured: set model_path".to_string()
+            ));
+        }
+        Err(RouterError::HandlerFailed("CodeLlama ONNX integration not implemented".to_string()))
     }
 
-    fn specialties(&self) -> &[String] { &["programming".to_string(), "algorithms".to_string()] }
+    fn specialties(&self) -> Vec<String> { vec!["programming".to_string(), "algorithms".to_string()] }
+    fn priority(&self) -> u32 { self.priority }
+}
+
+impl CodeLlamaHandler {
+    fn new() -> Self {
+        Self {
+            model_path: std::env::var("CODELLAMA_MODEL_PATH").ok(),
+            priority: 15,
+        }
+    }
 }
 
 /// Router that distributes to multiple AIs and aggregates results
@@ -549,12 +528,24 @@ impl MultiAiRouter {
                 parser: language::PatternParser::new(),
                 extractor: language::EntityExtractor::new(),
             }),
-            Box::new(Phi35MiniHandler { model_path: None }),
-            Box::new(CodeLlamaHandler),
+            Box::new(Phi35MiniHandler::new()),
+            Box::new(CodeLlamaHandler::new()),
+            #[cfg(feature = "fable")]
+            Box::new(ColabHandler::new()),
+            #[cfg(feature = "fable")]
+            Box::new(KaggleHandler::new()),
+            #[cfg(feature = "fable")]
+            Box::new(HuggingFaceHandler::new(None)),
+            #[cfg(feature = "fable")]
+            Box::new(GitHubModelsHandler::new()),
+            #[cfg(feature = "fable")]
+            Box::new(TogetherAIHandler::new()),
+            #[cfg(feature = "fable")]
+            Box::new(ReplicateHandler::new()),
         ];
 
-        // Sort by priority
-        handlers.sort_by_key(|h| 0); // Would use handler config priority
+        // Sort by priority (lower = higher priority)
+        handlers.sort_by_key(|h| h.priority());
 
         Ok(Self {
             interner,
@@ -572,7 +563,7 @@ impl MultiAiRouter {
         self.routing_strategy = strategy;
     }
 
-    /// Main entry: route prompt through multiple AIs, get Ultron command
+    /// Main entry: route prompt through multiple AIs, get Chronos command
     pub async fn route(&self, text: &str) -> Result<RouterResult, RouterError> {
         // Step 1: Parse intent using language engine
         let parsed = self.language_engine.parse(text)
@@ -598,7 +589,7 @@ impl MultiAiRouter {
             RoutingStrategy::Parallel => self.route_parallel(text, intent, &capable_handlers).await?,
         };
 
-        // Step 4: Aggregate and translate to Ultron
+        // Step 4: Aggregate and translate to Chronos
         self.aggregate(responses, parsed)
     }
 
@@ -619,8 +610,8 @@ impl MultiAiRouter {
             responses.push(handler.handle(text, intent).await?);
         }
 
-        // Check if all agree on same Ultron command
-        let commands: Vec<_> = responses.iter().filter_map(|r| r.ultron_command.clone()).collect();
+        // Check if all agree on same Chronos command
+        let commands: Vec<_> = responses.iter().filter_map(|r| r.chronos_command.clone()).collect();
         if commands.len() >= 2 && commands.windows(2).all(|w| w[0] == w[1]) {
             // Consensus reached
             Ok(responses)
@@ -673,19 +664,22 @@ impl MultiAiRouter {
         }
 
         // Pick best response
-        let best = responses.iter()
-            .max_by(|a, b| a.confidence.partial_cmp(&b.confidence).unwrap())
+        let best_idx = responses.iter()
+            .enumerate()
+            .max_by(|a, b| a.1.confidence.partial_cmp(&b.1.confidence).unwrap())
+            .map(|(i, _)| i)
             .unwrap();
 
-        let ultron_command = best.ultron_command.clone()
-            .ok_or_else(|| RouterError::TranslationFailed("No Ultron command generated".to_string()))?;
+        let best = responses[best_idx].clone();
+        let chronos_command = best.chronos_command.clone()
+            .ok_or_else(|| RouterError::TranslationFailed("No Chronos command generated".to_string()))?;
 
         Ok(RouterResult {
             original_text: original.original_text,
             detected_intent: original.intent,
             selected_handler: best.handler_name.clone(),
             confidence: best.confidence,
-            ultron_command,
+            chronos_command,
             all_responses: responses,
             explanation: best.explanation.clone(),
             alternatives: best.alternatives.clone(),
@@ -706,7 +700,7 @@ pub struct RouterResult {
     pub detected_intent: language::MathIntent,
     pub selected_handler: String,
     pub confidence: f32,
-    pub ultron_command: String,
+    pub chronos_command: String,
     pub all_responses: Vec<HandlerResponse>,
     pub explanation: Option<String>,
     pub alternatives: Vec<String>,
@@ -718,7 +712,7 @@ pub struct HandlerInfo {
     pub specialties: Vec<String>,
 }
 
-/// High-level: Natural language → Ultron execution
+/// High-level: Natural language → Chronos execution
 pub async fn process_natural_language(
     router: &MultiAiRouter,
     engine: &mut crate::NeuralEngine,
@@ -726,7 +720,7 @@ pub async fn process_natural_language(
 ) -> Result<RouterResult, RouterError> {
     let result = router.route(text)?;
 
-    // Execute the Ultron command if needed
+    // Execute the Chronos command if needed
     // (would call engine methods here)
 
     Ok(result)
@@ -735,7 +729,7 @@ pub async fn process_natural_language(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_router_creation() {
@@ -751,7 +745,7 @@ mod tests {
         let router = MultiAiRouter::new(Arc::clone(&interner)).unwrap();
 
         let result = router.route("differentiate x^2 with respect to x").unwrap();
-        assert!(result.ultron_command.contains("differentiate"));
+        assert!(result.chronos_command.contains("differentiate"));
         assert!(result.confidence > 0.8);
     }
 
@@ -762,6 +756,6 @@ mod tests {
         router.set_strategy(RoutingStrategy::SpecialtyFirst);
 
         let result = router.route("integrate x*e^x from 0 to 1").unwrap();
-        assert!(result.ultron_command.contains("integrate"));
+        assert!(result.chronos_command.contains("integrate"));
     }
 }

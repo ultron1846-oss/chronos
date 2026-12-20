@@ -1,8 +1,8 @@
-// Proof checker and cross-validation for Ultron symbolic AI
+// Proof checker and cross-validation for Chronos symbolic AI
 //
 // Independent verification layers for trustworthiness:
 // - ProofChecker: re-checks kernel proofs independently (De Bruijn criterion)
-// - CrossChecker: compares Ultron results against external CAS (SymPy, Mathematica, etc.)
+// - CrossChecker: compares Chronos results against external CAS (SymPy, Mathematica, etc.)
 // - SMT: uses Z3/CVC5 for ground truth on arithmetic/bit-vectors
 // Multiple independent checkers = higher confidence. One checker is a typo away from disaster.
 //
@@ -18,7 +18,7 @@ pub use checker::{ProofChecker, CheckerError};
 pub use crosscheck::{CrossChecker, CrossCheckConfig, CrossCheckResult, ExternalSystem, numerical_cross_check, symbolic_cross_check, batch_cross_check};
 pub use smt::{SmtSolver, SmtBackend, SmtResult, Model, SmtValue, SmtConstraint, Sort, expr_to_smtlib, generate_smtlib_script, MockSmtSolver};
 
-use ultron_core::{ExprId, Interner};
+use chronos_core::{ExprId, Interner};
 
 /// Verify a proof using the independent checker
 ///
@@ -57,7 +57,7 @@ pub fn verify_with_smt(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_verify_proof() {

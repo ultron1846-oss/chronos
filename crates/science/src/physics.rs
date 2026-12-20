@@ -1,6 +1,6 @@
 //! Physics laws and symbolic mechanics
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -293,7 +293,7 @@ impl PhysicsLaws {
 /// Lagrangian mechanics
 pub mod lagrangian {
     use super::*;
-    use ultron_calculus::differentiate;
+    use chronos_calculus::differentiate;
 
     pub struct LagrangianSystem {
         interner: Arc<Interner>,
@@ -314,7 +314,7 @@ pub mod lagrangian {
                 let dL_dq = differentiate(self.interner.clone(), self.lagrangian, *q);
                 let dL_dqdot = differentiate(self.interner.clone(), self.lagrangian, q_dot);
                 let d_dt_dL_dqdot = differentiate(self.interner.clone(), dL_dqdot, SymbolId::new(self.interner.intern("t")));
-                let eq = ultron_core::ExprBuilder::new(Arc::clone(&self.interner)).sub(dL_dq, d_dt_dL_dqdot);
+                let eq = chronos_core::ExprBuilder::new(Arc::clone(&self.interner)).sub(dL_dq, d_dt_dL_dqdot);
                 equations.push(eq);
             }
             equations
@@ -364,7 +364,7 @@ pub mod hamiltonian {
                 let q_dot = differentiate(self.interner.clone(), self.hamiltonian, *p);
                 // ṗ = -∂H/∂q
                 let p_dot = differentiate(self.interner.clone(), self.hamiltonian, *q);
-                let p_dot_neg = ultron_core::ExprBuilder::new(Arc::clone(&self.interner)).neg(p_dot);
+                let p_dot_neg = chronos_core::ExprBuilder::new(Arc::clone(&self.interner)).neg(p_dot);
                 equations.push(q_dot);
                 equations.push(p_dot_neg);
             }
@@ -451,7 +451,7 @@ pub mod tensor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_physics_laws() {

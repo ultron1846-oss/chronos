@@ -1,6 +1,6 @@
 //! ONNX Runtime integration for WASM
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -16,15 +16,22 @@ pub enum OnnxError {
     IOError(String),
 }
 
+#[cfg(feature = "onnx")]
 pub struct OnnxModel {
     session: Option<ort::Session>,
     input_names: Vec<String>,
     output_names: Vec<String>,
 }
 
+#[cfg(not(feature = "onnx"))]
+pub struct OnnxModel {
+    // Dummy struct when onnx feature is not enabled
+    _private: (),
+}
+
 impl OnnxModel {
     pub fn load(model_path: &str) -> Result<Self, OnnxError> {
-        #[cfg(feature = "ort")]
+        #[cfg(feature = "onnx")]
         {
             use ort::{Session, SessionBuilder};
             let session = SessionBuilder::new()
@@ -41,14 +48,14 @@ impl OnnxModel {
                 output_names,
             })
         }
-        #[cfg(not(feature = "ort"))]
+        #[cfg(not(feature = "onnx"))]
         {
-            Err(OnnxError::InvalidModel("ORT feature not enabled".to_string()))
+            Err(OnnxError::InvalidModel("onnx feature not enabled".to_string()))
         }
     }
 
     pub fn load_from_bytes(bytes: &[u8]) -> Result<Self, OnnxError> {
-        #[cfg(feature = "ort")]
+        #[cfg(feature = "onnx")]
         {
             use ort::{Session, SessionBuilder};
             let session = SessionBuilder::new()
@@ -65,14 +72,14 @@ impl OnnxModel {
                 output_names,
             })
         }
-        #[cfg(not(feature = "ort"))]
+        #[cfg(not(feature = "onnx"))]
         {
-            Err(OnnxError::InvalidModel("ORT feature not enabled".to_string()))
+            Err(OnnxError::InvalidModel("onnx feature not enabled".to_string()))
         }
     }
 
     pub fn run(&self, inputs: &[(&str, &[f32])]) -> Result<Vec<Vec<f32>>, OnnxError> {
-        #[cfg(feature = "ort")]
+        #[cfg(feature = "onnx")]
         {
             let session = self.session.as_ref().ok_or(OnnxError::InvalidModel("No session".to_string()))?;
 

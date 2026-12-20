@@ -1,10 +1,10 @@
-// Core benchmarks for Ultron
+// Core benchmarks for Chronos
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use ultron_core::{Interner, ExprBuilder, ExprId};
-use ultron_core::symbol::intern;
-use ultron_simplify::Simplifier;
-use ultron_calculus::differentiate;
+use chronos_core::{Interner, ExprBuilder, ExprId};
+use chronos_core::symbol::intern;
+use chronos_simplify::Simplifier;
+use chronos_calculus::differentiate;
 use std::sync::Arc;
 
 fn bench_parse(c: &mut Criterion) {
@@ -14,14 +14,14 @@ fn bench_parse(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::new("latex", expr_str), expr_str, |b, input| {
             let mut interner = Interner::new();
             b.iter(|| {
-                ultron_parser::parse_latex(&mut interner, input).unwrap();
+                chronos_parser::parse_latex(&mut interner, input).unwrap();
             });
         });
 
         group.bench_with_input(BenchmarkId::new("ascii", expr_str), expr_str, |b, input| {
             let mut interner = Interner::new();
             b.iter(|| {
-                ultron_parser::parse_ascii(&mut interner, input).unwrap();
+                chronos_parser::parse_ascii(&mut interner, input).unwrap();
             });
         });
     }
@@ -68,7 +68,7 @@ fn bench_simplify(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::new("simplify", name), expr_str, |b, input| {
             b.iter(|| {
                 let mut interner = Interner::new();
-                let expr = ultron_parser::parse_ascii(&mut interner, input).unwrap();
+                let expr = chronos_parser::parse_ascii(&mut interner, input).unwrap();
                 let mut simplifier = Simplifier::new(Arc::new(interner));
                 simplifier.simplify(expr).unwrap();
             });
@@ -93,7 +93,7 @@ fn bench_diff(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::new("diff", name), expr_str, |b, input| {
             b.iter(|| {
                 let mut interner = Interner::new();
-                let expr = ultron_parser::parse_ascii(&mut interner, input).unwrap();
+                let expr = chronos_parser::parse_ascii(&mut interner, input).unwrap();
                 let x = intern("x");
                 differentiate(&mut interner, expr, x);
             });
@@ -113,14 +113,14 @@ fn bench_serialize(c: &mut Criterion) {
 
     group.bench_function("json", |b| {
         b.iter(|| {
-            let bundle = ultron_core::serialize::serialize_expr(&interner, expr);
+            let bundle = chronos_core::serialize::serialize_expr(&interner, expr);
             serde_json::to_string(&bundle).unwrap();
         });
     });
 
     group.bench_function("bincode", |b| {
         b.iter(|| {
-            let bundle = ultron_core::serialize::serialize_expr(&interner, expr);
+            let bundle = chronos_core::serialize::serialize_expr(&interner, expr);
             bincode::encode_to_vec(&bundle, bincode::config::standard()).unwrap();
         });
     });

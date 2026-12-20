@@ -1,4 +1,4 @@
-// E-graph based simplification engine for Ultron symbolic AI
+// E-graph based simplification engine for Chronos symbolic AI
 //
 // Uses the egg library for equality saturation (e-graphs).
 // Applies rewrite rules until saturation, then extracts the simplest form.
@@ -16,7 +16,7 @@ pub mod rules;
 use crate::analysis::{ComplexityAnalysis, PolynomialAnalysis, SizeAnalysis};
 use crate::rules::all_rules;
 use egg::{EGraph, Extractor, Runner};
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -202,8 +202,8 @@ pub fn simplify(interner: &mut Interner, expr: ExprId) -> SimplifyResult<ExprId>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_simplify_add_zero() {
@@ -216,7 +216,7 @@ mod tests {
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
 
-        let ascii = ultron_core::to_ascii(simplifier.interner.as_ref(), simplified);
+        let ascii = chronos_core::to_ascii(simplifier.interner.as_ref(), simplified);
         assert_eq!(ascii, "x");
     }
 
@@ -231,7 +231,7 @@ mod tests {
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
 
-        let ascii = ultron_core::to_ascii(simplifier.interner.as_ref(), simplified);
+        let ascii = chronos_core::to_ascii(simplifier.interner.as_ref(), simplified);
         assert_eq!(ascii, "x");
     }
 
@@ -246,7 +246,7 @@ mod tests {
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
 
-        let ascii = ultron_core::to_ascii(simplifier.interner.as_ref(), simplified);
+        let ascii = chronos_core::to_ascii(simplifier.interner.as_ref(), simplified);
         assert_eq!(ascii, "0");
     }
 
@@ -261,7 +261,7 @@ mod tests {
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
 
-        let ascii = ultron_core::to_ascii(simplifier.interner.as_ref(), simplified);
+        let ascii = chronos_core::to_ascii(simplifier.interner.as_ref(), simplified);
         assert_eq!(ascii, "x");
     }
 }

@@ -1,8 +1,8 @@
 [package]
-name = "ultron-core"
+name = "chronos-core"
 version = "0.1.0"
 edition = "2021"
-description = "Core expression DAG with hash-consing for Ultron symbolic AI"
+description = "Core expression DAG with hash-consing for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]

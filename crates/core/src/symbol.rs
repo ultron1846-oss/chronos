@@ -1,11 +1,14 @@
 // Symbol table with interned strings for efficient expression representation
 
 use std::collections::HashMap;
+use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
+use bincode::{Encode, Decode};
+use serde::{Deserialize, Serialize};
 
 /// Interned symbol identifier - compact u32 for efficient storage
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Encode, Decode)]
 pub struct SymbolId(pub u32);
 
 impl SymbolId {
@@ -18,16 +21,30 @@ impl SymbolId {
     }
 }
 
+impl fmt::Display for SymbolId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "SymbolId({})", self.0)
+    }
+}
+
 /// Global symbol counter for unique ID generation
 static SYMBOL_COUNTER: AtomicU32 = AtomicU32::new(1);
 
 /// Symbol table for interning strings
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct SymbolTable {
     /// Map from string to SymbolId
     str_to_id: HashMap<String, SymbolId>,
     /// Map from SymbolId to string (for pretty printing)
     id_to_str: Vec<String>,
+    /// Local counter for generating SymbolIds (independent of global counter)
+    local_counter: u32,
+}
+
+impl Default for SymbolTable {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SymbolTable {
@@ -35,6 +52,7 @@ impl SymbolTable {
         let mut table = Self {
             str_to_id: HashMap::new(),
             id_to_str: vec![String::new()], // Index 0 reserved for invalid
+            local_counter: 1,
         };
         // Pre-intern common symbols
         table.intern("x");
@@ -56,7 +74,8 @@ impl SymbolTable {
         if let Some(&id) = self.str_to_id.get(s) {
             return id;
         }
-        let id = SymbolId::new(SYMBOL_COUNTER.fetch_add(1, Ordering::Relaxed));
+        let id = SymbolId::new(self.local_counter);
+        self.local_counter += 1;
         self.str_to_id.insert(s.to_string(), id);
         self.id_to_str.push(s.to_string());
         id
@@ -76,10 +95,10 @@ impl SymbolTable {
 /// Global symbol table instance
 static mut GLOBAL_SYMBOL_TABLE: Option<SymbolTable> = None;
 
-/// Initialize the global symbol table
+/// Initialize the global symbol table (idempotent)
 pub fn init_symbol_table() {
     unsafe {
-        GLOBAL_SYMBOL_TABLE = Some(SymbolTable::new());
+        GLOBAL_SYMBOL_TABLE.get_or_insert_with(SymbolTable::new);
     }
 }
 

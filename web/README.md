@@ -1,4 +1,4 @@
-# Ultron Web Demo
+# Chronos Web Demo
 
 Zero-cost, in-browser symbolic AI for mathematical proofs and reasoning.
 
@@ -68,10 +68,10 @@ web/
 
 ## WASM API
 
-The `UltronEngine` class exposes:
+The `ChronosEngine` class exposes:
 
 ```typescript
-const engine = new UltronEngine();
+const engine = new ChronosEngine();
 
 // Calculate/simplify
 await engine.calculate("2 + 2");

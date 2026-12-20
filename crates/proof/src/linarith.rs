@@ -1,7 +1,7 @@
 // Linear arithmetic tactic: Fourier-Motzkin elimination + SAT
 
 use super::kernel::{Kernel, Proof, Theorem, KernelError};
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -80,7 +80,7 @@ impl LinIneq {
         // Move rhs to lhs: lhs - rhs ⋈ 0
         let diff = LinArithExpr::add(vec![
             self.lhs.clone(),
-            LinArithExpr::Mul(BigRational::from(-1), Box::new(self.rhs.clone())),
+            LinArithExpr::Mul(BigRational::from_integer(BigInt::from(-1i32)), Box::new(self.rhs.clone())),
         ]);
         LinIneq::new(diff, LinArithExpr::Const(BigRational::zero()), self.relation)
     }
@@ -155,7 +155,7 @@ impl FourierMotzkin {
                 // Combine: a*x + ... ≥ 0 and b*x + ... ≥ 0
                 // Result: a*(b*x + ...) - b*(a*x + ...) ≥ 0
                 // But since b < 0, we multiply and add
-                let combined = self.combine_inequalities(pos_ineq, neg_ineq, *pos_coeff, *neg_coeff, var)?;
+                let combined = self.combine_inequalities(pos_ineq, neg_ineq, pos_coeff.clone(), neg_coeff.clone(), var)?;
                 result.push(combined);
             }
         }
@@ -247,16 +247,16 @@ pub fn expr_to_linarith(
         }
         Expr::Mul(args) => {
             if args.len() == 2 {
-                if let (Some(c), Some(v)) = (
+                if let (Some(c_expr), Some(v_expr)) = (
                     expr_to_linarith(interner, args[0], vars),
                     expr_to_linarith(interner, args[1], vars),
                 ) {
                     // Check if one is constant
-                    if let LinArithExpr::Const(c) = c {
-                        return Some(LinArithExpr::Mul(c, Box::new(v)));
+                    if let LinArithExpr::Const(c) = c_expr {
+                        return Some(LinArithExpr::Mul(c, Box::new(v_expr)));
                     }
-                    if let LinArithExpr::Const(c) = v {
-                        return Some(LinArithExpr::Mul(c, Box::new(c)));
+                    if let LinArithExpr::Const(c) = v_expr {
+                        return Some(LinArithExpr::Mul(c.clone(), Box::new(LinArithExpr::Const(c))));
                     }
                 }
             }
@@ -267,7 +267,7 @@ pub fn expr_to_linarith(
             let rhs = expr_to_linarith(interner, *b, vars)?;
             Some(LinArithExpr::Add(vec![
                 lhs,
-                LinArithExpr::Mul(BigRational::from(-1), Box::new(rhs)),
+                LinArithExpr::Mul(BigRational::from_integer(BigInt::from(-1i32)), Box::new(rhs)),
             ]))
         }
         _ => None,
@@ -283,7 +283,7 @@ pub fn expr_to_linineq(
     let e = interner.get(expr);
     match e {
         Expr::Fun(sym, args) if args.len() == 2 => {
-            let fname = ultron_core::symbol::symbol_str(*sym);
+            let fname = chronos_core::symbol::symbol_str(*sym);
             let relation = match fname {
                 "<" => Relation::Lt,
                 "≤" | "<=" => Relation::Le,
@@ -326,7 +326,7 @@ pub fn extract_vars_from_expr(interner: &Interner, expr: ExprId, vars: &mut Vec<
             extract_vars_from_expr(interner, *a, vars);
             extract_vars_from_expr(interner, *b, vars);
         }
-        Expr::Integral(e, _, lo, hi) | Expr::Limit(e, _, lo, _) => {
+        Expr::Integral(e, _, lo, hi) => {
             extract_vars_from_expr(interner, *e, vars);
             if let Some(lo) = lo {
                 extract_vars_from_expr(interner, *lo, vars);
@@ -334,6 +334,10 @@ pub fn extract_vars_from_expr(interner: &Interner, expr: ExprId, vars: &mut Vec<
             if let Some(hi) = hi {
                 extract_vars_from_expr(interner, *hi, vars);
             }
+        }
+        Expr::Limit(e, _, lo, _) => {
+            extract_vars_from_expr(interner, *e, vars);
+            extract_vars_from_expr(interner, *lo, vars);
         }
         Expr::Matrix(rows) => {
             for row in rows {
@@ -401,7 +405,7 @@ pub fn linarith(
 }
 
 /// Negate an inequality
-fn negate_inequality(ineq: LinIneq) -> LinIneq {
+pub fn negate_inequality(ineq: LinIneq) -> LinIneq {
     let new_relation = match ineq.relation {
         Relation::Lt => Relation::Ge,
         Relation::Le => Relation::Gt,
@@ -429,11 +433,11 @@ impl Relation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_fm_basic() {
-        let x = SymbolId::new(ultron_core::symbol::intern("x"));
+        let x = SymbolId::new(chronos_core::symbol::intern("x"));
         let mut fm = FourierMotzkin::new(vec![x]);
 
         // x ≥ 0
@@ -457,7 +461,7 @@ mod tests {
 
     #[test]
     fn test_contradiction() {
-        let x = SymbolId::new(ultron_core::symbol::intern("x"));
+        let x = SymbolId::new(chronos_core::symbol::intern("x"));
         let mut fm = FourierMotzkin::new(vec![x]);
 
         // x ≥ 0

@@ -1,31 +1,31 @@
 // Ring rewrite rules (associativity, commutativity, distributivity, identities)
 
 use egg::{rewrite as rw, Rewrite, Subst};
-use ultron_core::{Expr, ExprId, SymbolId};
+use chronos_core::{Expr, ExprId, SymbolId};
 
 /// Get the symbol ID for addition
 fn add_sym() -> SymbolId {
-    SymbolId::new(ultron_core::symbol::intern("+"))
+    SymbolId::new(chronos_core::symbol::intern("+"))
 }
 
 /// Get the symbol ID for multiplication
 fn mul_sym() -> SymbolId {
-    SymbolId::new(ultron_core::symbol::intern("*"))
+    SymbolId::new(chronos_core::symbol::intern("*"))
 }
 
 /// Get the symbol ID for negation
 fn neg_sym() -> SymbolId {
-    SymbolId::new(ultron_core::symbol::intern("-"))
+    SymbolId::new(chronos_core::symbol::intern("-"))
 }
 
 /// Get the symbol ID for zero
 fn zero_sym() -> SymbolId {
-    SymbolId::new(ultron_core::symbol::intern("0"))
+    SymbolId::new(chronos_core::symbol::intern("0"))
 }
 
 /// Get the symbol ID for one
 fn one_sym() -> SymbolId {
-    SymbolId::new(ultron_core::symbol::intern("1"))
+    SymbolId::new(chronos_core::symbol::intern("1"))
 }
 
 /// Ring theory rewrite rules for e-graph
@@ -203,7 +203,7 @@ fn is_const_pow(_a: &str, _b: &str, _c: &str) -> bool {
 mod tests {
     use super::*;
     use egg::{EGraph, Runner};
-    use ultron_core::Expr;
+    use chronos_core::Expr;
 
     #[test]
     fn test_ring_rules_compile() {

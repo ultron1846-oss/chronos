@@ -1,6 +1,6 @@
 //! Grammar DSL and VSA (Version Space Algebra) for synthesis
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet};
 
@@ -86,7 +86,7 @@ impl Grammar {
     /// Intersect two grammars (VSA intersection)
     pub fn intersect(&self, other: &Grammar) -> Grammar {
         // Product construction for VSA
-        Grammar::new(Arc::new(ultron_core::Interner::new()), "intersect")
+        Grammar::new(Arc::new(chronos_core::Interner::new()), "intersect")
     }
 
     /// Union of grammars
@@ -259,7 +259,7 @@ impl GrammarEnumerator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_int_grammar() {

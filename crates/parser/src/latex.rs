@@ -4,7 +4,7 @@ use crate::error::{ParseError, ParseResult};
 use pest::Parser;
 use pest::iterators::Pair;
 use pest_derive::Parser;
-use ultron_core::{ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{ExprBuilder, ExprId, Interner, SymbolId};
 
 #[derive(Parser)]
 #[grammar = "latex.pest"]
@@ -85,14 +85,14 @@ impl LatexParser {
             }
             Rule::variable => {
                 let name = pair.as_str();
-                let sym = ultron_core::symbol::intern(name);
+                let sym = chronos_core::symbol::intern(name);
                 Ok(builder.var(sym))
             }
             Rule::function => {
                 let mut inner = pair.into_inner();
                 let name_pair = inner.next().unwrap();
                 let name = name_pair.as_str();
-                let sym = ultron_core::symbol::intern(name);
+                let sym = chronos_core::symbol::intern(name);
 
                 let mut args = Vec::new();
                 for arg_pair in inner {
@@ -108,7 +108,7 @@ impl LatexParser {
                 let var_pair = inner.next().unwrap();
                 let expr = Self::parse_pair(builder, expr_pair)?;
                 let var_name = var_pair.as_str();
-                let var = ultron_core::symbol::intern(var_name);
+                let var = chronos_core::symbol::intern(var_name);
                 Ok(builder.deriv(expr, var))
             }
             Rule::integral => {
@@ -125,7 +125,7 @@ impl LatexParser {
                         }
                         Rule::variable if var.is_none() => {
                             let name = p.as_str();
-                            var = Some(ultron_core::symbol::intern(name));
+                            var = Some(chronos_core::symbol::intern(name));
                         }
                         Rule::expression if lower.is_none() && expr.is_some() => {
                             lower = Some(Self::parse_pair(builder, p)?);
@@ -151,11 +151,11 @@ impl LatexParser {
                 let expr_pair = inner.next().unwrap();
 
                 let var_name = var_pair.as_str();
-                let var = ultron_core::symbol::intern(var_name);
+                let var = chronos_core::symbol::intern(var_name);
                 let point = Self::parse_pair(builder, point_pair)?;
                 let expr = Self::parse_pair(builder, expr_pair)?;
 
-                Ok(builder.limit(expr, var, point, ultron_core::expr::LimitDir::Both))
+                Ok(builder.limit(expr, var, point, chronos_core::expr::LimitDir::Both))
             }
             Rule::matrix => {
                 let mut rows = Vec::new();
@@ -168,7 +168,7 @@ impl LatexParser {
                 }
                 // Note: Matrix not fully supported in builder yet
                 // Fallback to direct interner
-                let matrix_expr = ultron_core::expr::Expr::Matrix(rows);
+                let matrix_expr = chronos_core::expr::Expr::Matrix(rows);
                 Ok(builder.intern(matrix_expr))
             }
             Rule::piecewise => {
@@ -179,7 +179,7 @@ impl LatexParser {
                     let cond = Self::parse_pair(builder, inner.next().unwrap())?;
                     pairs.push((cond, body));
                 }
-                let piecewise_expr = ultron_core::expr::Expr::Piecewise(pairs.into());
+                let piecewise_expr = chronos_core::expr::Expr::Piecewise(pairs.into());
                 Ok(builder.intern(piecewise_expr))
             }
             _ => Err(ParseError::UnexpectedToken {
@@ -211,13 +211,13 @@ pub fn parse_latex_multi(interner: &mut Interner, input: &str) -> ParseResult<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_parse_simple() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "x + 1").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x + 1");
     }
 
@@ -225,7 +225,7 @@ mod tests {
     fn test_parse_function() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "sin(x)").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "sin(x)");
     }
 
@@ -233,7 +233,7 @@ mod tests {
     fn test_parse_power() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "x^2").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x^2");
     }
 
@@ -241,7 +241,7 @@ mod tests {
     fn test_parse_fraction() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "\\frac{1}{2}").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "(1) / (2)");
     }
 
@@ -249,7 +249,7 @@ mod tests {
     fn test_parse_derivative() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "\\frac{\\partial x^2}{\\partial x}").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("d("));
     }
 
@@ -257,7 +257,7 @@ mod tests {
     fn test_parse_integral() {
         let mut interner = Interner::new();
         let expr = parse_latex(&mut interner, "\\int x dx").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("integral"));
     }
 }

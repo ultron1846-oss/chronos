@@ -1,12 +1,12 @@
 [package]
-name = "ultron-simplify"
+name = "chronos-simplify"
 version = "0.1.0"
 edition = "2021"
-description = "E-graph based simplification engine for Ultron symbolic AI"
+description = "E-graph based simplification engine for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
+chronos-core = { path = "../core" }
 egg = { workspace = true }
 thiserror = { workspace = true }
 indexmap = { workspace = true }

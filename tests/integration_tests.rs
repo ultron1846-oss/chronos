@@ -1,13 +1,13 @@
-// Integration tests for Ultron
+// Integration tests for Chronos
 
-use ultron_core::{Interner, ExprBuilder, ExprId, to_ascii, to_latex};
-use ultron_core::symbol::intern;
-use ultron_parser::{parse_auto, parse_latex, parse_ascii};
-use ultron_simplify::Simplifier;
-use ultron_calculus::{differentiate, integrate, taylor_series, IntegralResult};
-use ultron_polynomial::{expr_to_poly, groebner_basis, TermOrder};
-use ultron_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
-use ultron_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig};
+use chronos_core::{Interner, ExprBuilder, ExprId, to_ascii, to_latex};
+use chronos_core::symbol::intern;
+use chronos_parser::{parse_auto, parse_latex, parse_ascii};
+use chronos_simplify::Simplifier;
+use chronos_calculus::{differentiate, integrate, taylor_series, IntegralResult};
+use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
+use chronos_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig};
 use std::sync::Arc;
 
 #[test]
@@ -44,7 +44,7 @@ fn test_integration_basic() {
     let x = intern("x");
 
     // ∫ x dx
-    let expr = interner.intern(ultron_core::Expr::Var(x));
+    let expr = interner.intern(chronos_core::Expr::Var(x));
     let result = integrate(&mut interner, expr, x);
 
     match result {
@@ -157,11 +157,11 @@ fn test_serialize_roundtrip() {
     let x = intern("x");
     let expr = builder.add(&[builder.int(1), builder.var(x)]);
 
-    let bundle = ultron_core::serialize::serialize_expr(&interner, expr);
+    let bundle = chronos_core::serialize::serialize_expr(&interner, expr);
     let json = bundle.to_json();
 
-    let bundle2 = ultron_core::serialize::ExprBundle::from_json(&json).unwrap();
-    let (new_interner, new_root) = ultron_core::serialize::deserialize_expr(&bundle2);
+    let bundle2 = chronos_core::serialize::ExprBundle::from_json(&json).unwrap();
+    let (new_interner, new_root) = chronos_core::serialize::deserialize_expr(&bundle2);
 
     assert_eq!(to_ascii(&interner, expr), to_ascii(&new_interner, new_root));
 }
@@ -174,11 +174,11 @@ fn test_bincode_roundtrip() {
     let x = intern("x");
     let expr = builder.mul(&[builder.int(2), builder.var(x)]);
 
-    let bundle = ultron_core::serialize::serialize_expr(&interner, expr);
+    let bundle = chronos_core::serialize::serialize_expr(&interner, expr);
     let bytes = bundle.to_bincode();
 
-    let bundle2 = ultron_core::serialize::ExprBundle::from_bincode(&bytes).unwrap();
-    let (new_interner, new_root) = ultron_core::serialize::deserialize_expr(&bundle2);
+    let bundle2 = chronos_core::serialize::ExprBundle::from_bincode(&bytes).unwrap();
+    let (new_interner, new_root) = chronos_core::serialize::deserialize_expr(&bundle2);
 
     assert_eq!(to_ascii(&interner, expr), to_ascii(&new_interner, new_root));
 }
