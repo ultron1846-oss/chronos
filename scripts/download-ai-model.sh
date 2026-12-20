@@ -16,6 +16,10 @@
 #                        onnx-community SmolLM2-135M-Instruct ONNX mirror)
 #   CHRONOS_AI_ONNX_FILE path of the .onnx in that repo
 #                        (default: onnx/model_quantized.onnx)
+#   CHRONOS_AI_TOKENIZER_REPO repo to fetch tokenizer.json from
+#                        (default: HuggingFaceTB/SmolLM2-135M-Instruct —
+#                        the `tokenizers` crate rejects the
+#                        onnx-community converted tokenizer format)
 #
 # Any INT4 ONNX chat export with inputs (input_ids, attention_mask)
 # and a `logits` output works — e.g. onnx-community/Qwen2.5-0.5B-Instruct-ONNX
@@ -26,7 +30,9 @@ set -euo pipefail
 MODEL_DIR="${CHRONOS_AI_DIR:-models}"
 HF_REPO="${CHRONOS_AI_HF_REPO:-onnx-community/SmolLM2-135M-Instruct-ONNX}"
 ONNX_FILE="${CHRONOS_AI_ONNX_FILE:-onnx/model_quantized.onnx}"
+TOKENIZER_REPO="${CHRONOS_AI_TOKENIZER_REPO:-HuggingFaceTB/SmolLM2-135M-Instruct}"
 BASE_URL="https://huggingface.co/${HF_REPO}/resolve/main"
+TOKENIZER_BASE_URL="https://huggingface.co/${TOKENIZER_REPO}/resolve/main"
 
 command -v curl >/dev/null 2>&1 || {
   echo "error: curl is required but not found in PATH" >&2
@@ -36,13 +42,13 @@ command -v curl >/dev/null 2>&1 || {
 mkdir -p "${MODEL_DIR}"
 
 download() {
-  local remote="$1" local_file="$2"
-  echo "Downloading ${BASE_URL}/${remote} -> ${local_file}"
-  curl -fL --retry 3 -o "${local_file}" "${BASE_URL}/${remote}"
+  local base_url="$1" remote="$2" local_file="$3"
+  echo "Downloading ${base_url}/${remote} -> ${local_file}"
+  curl -fL --retry 3 -o "${local_file}" "${base_url}/${remote}"
 }
 
-download "${ONNX_FILE}" "${MODEL_DIR}/smollm2-135m-int4.onnx"
-download "tokenizer.json" "${MODEL_DIR}/smollm2-135m-tokenizer.json"
+download "${BASE_URL}" "${ONNX_FILE}" "${MODEL_DIR}/smollm2-135m-int4.onnx"
+download "${TOKENIZER_BASE_URL}" "tokenizer.json" "${MODEL_DIR}/smollm2-135m-tokenizer.json"
 
 echo
 echo "Done. Files in ${MODEL_DIR}/:"

@@ -16,8 +16,10 @@ you ──► small ONNX model ──► {"action":"differentiate","expr":"x^3",
 
 Default: **SmolLM2-135M-Instruct**, INT4 ONNX, ~80 MB
 (Hugging Face: `HuggingFaceTB/SmolLM2-135M-Instruct`; the script below
-fetches the `onnx-community` ONNX mirror). It's the smallest model already
-named in `crates/neural/src/local_ai.rs` (`LocalModelType::SmolLM2_135M`).
+fetches the `onnx-community` ONNX mirror for the weights and the
+upstream repo's `tokenizer.json`, whose format the `tokenizers` crate
+accepts). It's the smallest model already named in
+`crates/neural/src/local_ai.rs` (`LocalModelType::SmolLM2_135M`).
 
 Any compatible INT4 ONNX chat export works — inputs `input_ids` +
 `attention_mask`, output `logits` — e.g. Qwen2.5-0.5B-Instruct ONNX
