@@ -269,7 +269,7 @@ fn eval_numeric(interner: &Interner, expr: ExprId) -> Option<BigRational> {
                         return None;
                     }
                     let cand = BigRational::from_integer(BigInt::from(s as i64));
-                    if cand.clone() * cand == v {
+                    if cand.clone() * cand.clone() == v {
                         Some(cand)
                     } else {
                         None

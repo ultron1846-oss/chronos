@@ -153,14 +153,13 @@ impl OnnxCommander {
                 .try_extract_tensor::<f32>()
                 .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
-            let dims = logits_shape.dims();
-            if dims.len() < 3 {
+            if logits_shape.len() < 3 {
                 return Err(CommanderError::InferenceFailed(format!(
                     "unexpected logits shape {:?}",
-                    dims
+                    logits_shape
                 )));
             }
-            let vocab_size = dims[2];
+            let vocab_size = logits_shape[2];
             let last_logits =
                 &all_logits[(seq_len - 1) * vocab_size..][..vocab_size];
 
