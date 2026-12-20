@@ -1466,7 +1466,10 @@ fn arithmetic_answer(interner: &mut Interner, raw: &str, _lower: &str) -> Option
     }
     let Some(expr) = try_parse_statement(interner, &candidate) else {
         if std::env::var_os("CHRONOS_DEBUG").is_some() {
-            eprintln!("[arithmetic] parse failed for candidate {:?}", candidate);
+            match chronos_parser::parse_auto(interner, &candidate) {
+                Ok(_) => eprintln!("[arithmetic] parse_auto ok but statement None for {:?}", candidate),
+                Err(e) => eprintln!("[arithmetic] parse_auto err for {:?}: {}", candidate, e),
+            }
         }
         return None;
     };
