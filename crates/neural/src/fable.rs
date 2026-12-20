@@ -1,7 +1,7 @@
-//! Fable 5.2max integration for Ultron
+//! Fable 5.2max integration for Chronos
 //! Provides Fable-as-model reasoning capabilities
 
-use ultron_core::{CoreError, ExprId, ReasoningContext, FableReasoningEngine, FableReasoningResult, ParsedUltronCommand};
+use chronos_core::{CoreError, ExprId, ReasoningContext, FableReasoningEngine, FableReasoningResult, ParsedChronosCommand};
 use std::sync::Arc;
 use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
@@ -193,7 +193,7 @@ impl FableClient {
     }
 }
 
-/// Main Fable neural engine for Ultron integration
+/// Main Fable neural engine for Chronos integration
 pub struct FableNeuralEngine {
     client: Arc<FableClient>,
     config: FableConfig,
@@ -233,7 +233,7 @@ impl FableNeuralEngine {
 
     /// System prompt for tactic prediction
     fn tactic_system_prompt() -> String {
-        r#"You are an expert mathematician using the Ultron proof assistant.
+        r#"You are an expert mathematician using the Chronos proof assistant.
 Your task is to predict the next tactic(s) to apply to prove a goal.
 
 Available tactics:
@@ -255,7 +255,7 @@ Available tactics:
 
 Output as JSON array of objects with:
 - "tactic": string
-- "args": array of strings (Ultron expressions)
+- "args": array of strings (Chronos expressions)
 - "confidence": number (0-1)
 - "justification": string"#.to_string()
     }
@@ -274,7 +274,7 @@ Output as JSON array of indices (0-based) of selected premises."#.to_string()
     }
 
     fn search_system_prompt() -> String {
-        r#"You are guiding a proof search in the Ultron theorem prover.
+        r#"You are guiding a proof search in the Chronos theorem prover.
 Given a goal and search state, provide the next search action.
 
 Output as JSON object with:
@@ -286,9 +286,9 @@ Output as JSON object with:
     }
 
     fn translate_system_prompt() -> String {
-        r#"You translate natural language math queries into Ultron commands.
+        r#"You translate natural language math queries into Chronos commands.
 
-Ultron command formats:
+Chronos command formats:
 - differentiate <expr> wrt <var>
 - integrate <expr> <var> [from <lower> to <upper>]
 - simplify <expr>
@@ -300,7 +300,7 @@ Ultron command formats:
 
 Output as JSON:
 {
-  "command": "ultron command string",
+  "command": "chronos command string",
   "confidence": number,
   "explanation": "string"
 }"#.to_string()
@@ -429,12 +429,12 @@ Output as JSON:
         Ok(vec![tactic.to_string()])
     }
 
-    /// Translate natural language to Ultron command using Fable
+    /// Translate natural language to Chronos command using Fable
     pub async fn translate_natural_language_fable(
         &self,
         text: &str,
         _context: &ReasoningContext,
-    ) -> Result<ParsedUltronCommand, FableError> {
+    ) -> Result<ParsedChronosCommand, FableError> {
         let messages = vec![
             FableMessage {
                 role: "system".to_string(),
@@ -463,7 +463,7 @@ Output as JSON:
             .unwrap_or("Fable translation")
             .to_string();
 
-        Ok(ParsedUltronCommand {
+        Ok(ParsedChronosCommand {
             intent: "fable_translate".to_string(),
             command: command.to_string(),
             confidence,
@@ -516,7 +516,7 @@ impl FableNeuralEngine {
         &self,
         _text: &str,
         _context: &ReasoningContext,
-    ) -> Result<ParsedUltronCommand, FableError> {
+    ) -> Result<ParsedChronosCommand, FableError> {
         Err(FableError::ConfigError("fable feature not enabled".to_string()))
     }
 }
@@ -524,7 +524,7 @@ impl FableNeuralEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_reasoning_effort_budget() {

@@ -1,6 +1,6 @@
 // Series expansion: Taylor, Laurent, Puiseux
 
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -62,15 +62,22 @@ impl Series {
 
     /// Convert to polynomial expression (truncated series)
     pub fn to_polynomial(&mut self, interner: &mut Interner) -> ExprId {
+        // First compute all coefficients
+        let mut coeffs = Vec::with_capacity(self.order + 1);
+        for n in 0..=self.order {
+            coeffs.push(self.coefficient(interner, n));
+        }
+
         let mut builder = ExprBuilder::new(interner);
         let mut terms = Vec::new();
-        for n in 0..=self.order {
-            let coeff = self.coefficient(interner, n);
+        for (n, coeff) in coeffs.into_iter().enumerate() {
             if n == 0 {
                 terms.push(coeff);
             } else {
-                let var_diff = builder.sub(builder.var(self.variable), self.center);
-                let pow = builder.pow(var_diff, builder.int(n as i64));
+                let var_expr = builder.var(self.variable);
+                let var_diff = builder.sub(var_expr, self.center);
+                let n_expr = builder.int(n as i64);
+                let pow = builder.pow(var_diff, n_expr);
                 terms.push(builder.mul(&[coeff, pow]));
             }
         }
@@ -267,18 +274,24 @@ pub fn series_compose(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_taylor_series() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.var(x); // f(x) = x
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        }; // f(x) = x
 
-        let mut series = taylor_series(&mut interner, expr, x, builder.int(0), 3);
+        let center = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(0)
+        };
+
+        let mut series = taylor_series(&mut interner, expr, x, center, 3);
         let coeffs = series.all_coefficients(&mut interner);
 
         // f(x) = x, so series at 0: 0 + 1*x + 0*x^2 + 0*x^3
@@ -288,15 +301,23 @@ mod tests {
     #[test]
     fn test_series_polynomial() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.add(&[builder.int(1), builder.var(x)]); // 1 + x
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            let one = builder.int(1);
+            let var_x = builder.var(x);
+            builder.add(&[one, var_x])
+        }; // 1 + x
 
-        let mut series = taylor_series(&mut interner, expr, x, builder.int(0), 2);
+        let center = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(0)
+        };
+
+        let mut series = taylor_series(&mut interner, expr, x, center, 2);
         let poly = series.to_polynomial(&mut interner);
 
-        let ascii = ultron_core::to_ascii(&interner, poly);
+        let ascii = chronos_core::to_ascii(&interner, poly);
         assert!(ascii.contains("1"));
         assert!(ascii.contains("x"));
     }

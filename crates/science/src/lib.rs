@@ -1,4 +1,4 @@
-//! Science domain reasoning for Ultron symbolic AI
+//! Science domain reasoning for Chronos symbolic AI
 //!
 //! Domain-specific engines for:
 //! - Dimensional analysis: catches unit errors before they catch you
@@ -20,7 +20,7 @@ pub mod ode;
 pub mod quantum;
 pub mod thermodynamics;
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, SymbolTable};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, SymbolTable};
 use std::sync::Arc;
 
 /// Science engine for domain-specific reasoning
@@ -118,7 +118,7 @@ impl ScienceEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_science_engine_creation() {

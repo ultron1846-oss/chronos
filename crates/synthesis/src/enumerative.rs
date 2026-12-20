@@ -1,6 +1,6 @@
 //! Enumerative synthesis with VSA
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, VecDeque};
 use super::{Spec, Example, Value, Program, Strategy, Target};
@@ -180,7 +180,7 @@ impl DeductiveSynthesizer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
     use crate::{Example, Value};
 
     #[test]

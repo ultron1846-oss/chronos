@@ -1,4 +1,4 @@
-//! Logic and model checking for Ultron symbolic AI
+//! Logic and model checking for Chronos symbolic AI
 //!
 //! Implements a suite of logical reasoning systems:
 //! - SAT: Boolean satisfiability (CDCL solver)
@@ -20,7 +20,7 @@ pub mod planning;
 pub mod verification;
 pub mod sat;
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -129,7 +129,7 @@ impl LogicEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_logic_engine_creation() {

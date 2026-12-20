@@ -19,7 +19,7 @@ pub mod type_directed;
 pub mod codegen;
 pub mod repair;
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -172,7 +172,7 @@ use std::collections::HashMap;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_synthesis_engine_creation() {

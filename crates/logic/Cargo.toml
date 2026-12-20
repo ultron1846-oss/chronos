@@ -1,14 +1,14 @@
 [package]
-name = "ultron-logic"
+name = "chronos-logic"
 version = "0.1.0"
 edition = "2021"
-description = "Logic and model checking for Ultron symbolic AI"
+description = "Logic and model checking for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-proof = { path = "../proof" }
-ultron-verify = { path = "../verify" }
+chronos-core = { path = "../core" }
+chronos-proof = { path = "../proof" }
+chronos-verify = { path = "../verify" }
 thiserror = { workspace = true }
 minisat = { workspace = true }
 

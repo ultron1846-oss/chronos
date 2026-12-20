@@ -1,4 +1,4 @@
-# Ultron: Zero-Cost Symbolic AI
+# Chronos: Zero-Cost Symbolic AI
 
 A browser-native, zero-dependency symbolic AI system for mathematical reasoning, theorem proving, and computer algebra. Runs entirely in WebAssembly with zero monetary cost.
 
@@ -36,26 +36,26 @@ A browser-native, zero-dependency symbolic AI system for mathematical reasoning,
 
 | Crate | Description |
 |-------|-------------|
-| `ultron-core` | Expression DAG, hash-consing, pretty printing, serialization |
-| `ultron-parser` | LaTeX and ASCII math parsers (pest) |
-| `ultron-simplify` | E-graph based simplification (egg) |
-| `ultron-calculus` | Differentiation, integration, series, special functions |
-| `ultron-polynomial` | Sparse polynomials, F4 Gröbner bases, factorization |
-| `ultron-proof` | LCF kernel, tactic language (linarith, ring, norm_num, etc.) |
-| `ultron-verify` | Independent proof checker, SMT integration, cross-validation |
-| `ultron-cli` | Native CLI + WASM bindings (wasm-bindgen) |
+| `chronos-core` | Expression DAG, hash-consing, pretty printing, serialization |
+| `chronos-parser` | LaTeX and ASCII math parsers (pest) |
+| `chronos-simplify` | E-graph based simplification (egg) |
+| `chronos-calculus` | Differentiation, integration, series, special functions |
+| `chronos-polynomial` | Sparse polynomials, F4 Gröbner bases, factorization |
+| `chronos-proof` | LCF kernel, tactic language (linarith, ring, norm_num, etc.) |
+| `chronos-verify` | Independent proof checker, SMT integration, cross-validation |
+| `chronos-cli` | Native CLI + WASM bindings (wasm-bindgen) |
 
 ## Quick Start
 
 ### Native CLI
 ```bash
 cargo build --release
-./target/release/ultron parse "x^2 + 2*x + 1"
-./target/release/ultron simplify "x + 0"
-./target/release/ultron diff "sin(x^2)" --variable x
-./target/release/ultron integrate "x^2" --variable x
-./target/release/ultron series "exp(x)" --variable x --center 0 --order 5
-./target/release/ultron groebner "x^2+y^2-1, x-y" --variables x,y
+./target/release/chronos parse "x^2 + 2*x + 1"
+./target/release/chronos simplify "x + 0"
+./target/release/chronos diff "sin(x^2)" --variable x
+./target/release/chronos integrate "x^2" --variable x
+./target/release/chronos series "exp(x)" --variable x --center 0 --order 5
+./target/release/chronos groebner "x^2+y^2-1, x-y" --variables x,y
 ```
 
 ### WASM (Browser)
@@ -65,10 +65,10 @@ wasm-pack build --target web --out-dir ../../pkg --release
 ```
 
 ```javascript
-import init, { UltronEngine } from './pkg/ultron.js';
+import init, { ChronosEngine } from './pkg/chronos.js';
 
 await init();
-const engine = new UltronEngine();
+const engine = new ChronosEngine();
 
 // Parse
 const result = engine.parse("x^2 + 1");
@@ -98,7 +98,7 @@ console.log(proof.proof);
 ## Proof System
 
 ```rust
-use ultron_proof::{Kernel, ProofBuilder, TacticInterpreter};
+use chronos_proof::{Kernel, ProofBuilder, TacticInterpreter};
 
 let interner = Interner::new();
 let kernel = Kernel::new(interner);

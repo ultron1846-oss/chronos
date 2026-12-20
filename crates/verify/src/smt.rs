@@ -1,6 +1,6 @@
 // SMT solver integration (Z3, CVC5) for WASM
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use std::collections::HashMap;
@@ -68,7 +68,7 @@ pub enum Sort {
 pub fn expr_to_smtlib(interner: &Interner, expr: ExprId) -> String {
     let e = interner.get(expr);
     match e {
-        Expr::Var(sym) => ultron_core::symbol::symbol_str(*sym).to_string(),
+        Expr::Var(sym) => chronos_core::symbol::symbol_str(*sym).to_string(),
         Expr::Int(n) => n.to_string(),
         Expr::Rat(r) => format!("(/ {} {})", r.numer(), r.denom()),
         Expr::Float(f) => f.to_string(),
@@ -91,12 +91,12 @@ pub fn expr_to_smtlib(interner: &Interner, expr: ExprId) -> String {
         Expr::Neg(e) => format!("(- {})", expr_to_smtlib(interner, *e)),
         Expr::Sub(a, b) => format!("(- {} {})", expr_to_smtlib(interner, *a), expr_to_smtlib(interner, *b)),
         Expr::Div(a, b) => format!("(/ {} {})", expr_to_smtlib(interner, *a), expr_to_smtlib(interner, *b)),
-        _ => format!("; {}", ultron_core::to_ascii(interner, expr)),
+        _ => format!("; {}", chronos_core::to_ascii(interner, expr)),
     }
 }
 
 fn smtlib_function_name(sym: SymbolId) -> String {
-    let s = ultron_core::symbol::symbol_str(sym);
+    let s = chronos_core::symbol::symbol_str(sym);
     match s {
         "=" => "=",
         "<" => "<",
@@ -143,22 +143,22 @@ pub fn generate_smtlib_script(
             }
             SmtConstraint::DeclareConst(sym, sort) => {
                 script.push_str(&format!("(declare-const {} {})\n",
-                    ultron_core::symbol::symbol_str(*sym),
+                    chronos_core::symbol::symbol_str(*sym),
                     sort_to_smtlib(*sort)));
             }
             SmtConstraint::DeclareFun(sym, args, ret) => {
                 let arg_sorts: Vec<String> = args.iter().map(sort_to_smtlib).collect();
                 script.push_str(&format!("(declare-fun {} ({}) {})\n",
-                    ultron_core::symbol::symbol_str(*sym),
+                    chronos_core::symbol::symbol_str(*sym),
                     arg_sorts.join(" "),
                     sort_to_smtlib(*ret)));
             }
             SmtConstraint::DefineFun(sym, params, ret, body) => {
                 let params_str: Vec<String> = params.iter()
-                    .map(|(s, sort)| format!("{} {}", ultron_core::symbol::symbol_str(*s), sort_to_smtlib(*sort)))
+                    .map(|(s, sort)| format!("{} {}", chronos_core::symbol::symbol_str(*s), sort_to_smtlib(*sort)))
                     .collect();
                 script.push_str(&format!("(define-fun {} ({}) {} {})\n",
-                    ultron_core::symbol::symbol_str(*sym),
+                    chronos_core::symbol::symbol_str(*sym),
                     params_str.join(" "),
                     sort_to_smtlib(*ret),
                     expr_to_smtlib(interner, *body)));
@@ -279,16 +279,16 @@ mod tests {
 
     #[test]
     fn test_smtlib_generation() {
-        let interner = ultron_core::Interner::new();
-        let x = ultron_core::SymbolId::new(ultron_core::symbol::intern("x"));
+        let interner = chronos_core::Interner::new();
+        let x = chronos_core::SymbolId::new(chronos_core::symbol::intern("x"));
 
         let constraints = vec![
             SmtConstraint::DeclareConst(x, Sort::Real),
-            SmtConstraint::Assert(interner.intern(ultron_core::Expr::Fun(
-                ultron_core::SymbolId::new(ultron_core::symbol::intern(">")),
+            SmtConstraint::Assert(interner.intern(chronos_core::Expr::Fun(
+                chronos_core::SymbolId::new(chronos_core::symbol::intern(">")),
                 smallvec::smallvec![
-                    interner.intern(ultron_core::Expr::Var(x)),
-                    interner.intern(ultron_core::Expr::Int(num_bigint::BigInt::zero())),
+                    interner.intern(chronos_core::Expr::Var(x)),
+                    interner.intern(chronos_core::Expr::Int(num_bigint::BigInt::zero())),
                 ],
             ))),
         ];

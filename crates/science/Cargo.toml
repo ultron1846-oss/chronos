@@ -1,13 +1,13 @@
 [package]
-name = "ultron-science"
+name = "chronos-science"
 version = "0.1.0"
 edition = "2021"
-description = "Science domain reasoning for Ultron symbolic AI"
+description = "Science domain reasoning for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-polynomial = { path = "../polynomial" }
+chronos-core = { path = "../core" }
+chronos-polynomial = { path = "../polynomial" }
 num-bigint = { workspace = true }
 num-rational = { workspace = true }
 num-traits = { workspace = true }

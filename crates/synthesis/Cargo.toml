@@ -1,15 +1,15 @@
 [package]
-name = "ultron-synthesis"
+name = "chronos-synthesis"
 version = "0.1.0"
 edition = "2021"
-description = "Code synthesis for Ultron symbolic AI"
+description = "Code synthesis for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-proof = { path = "../proof" }
-ultron-verify = { path = "../verify" }
-ultron-logic = { path = "../logic" }
+chronos-core = { path = "../core" }
+chronos-proof = { path = "../proof" }
+chronos-verify = { path = "../verify" }
+chronos-logic = { path = "../logic" }
 thiserror = { workspace = true }
 
 [features]

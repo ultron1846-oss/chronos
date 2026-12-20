@@ -1,6 +1,6 @@
 //! Chemistry: stoichiometry, reaction balancing, equilibrium
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -432,7 +432,7 @@ fn lcm(a: i64, b: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_species_parse() {

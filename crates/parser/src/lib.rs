@@ -16,7 +16,7 @@ pub use ascii::{parse_ascii, parse_ascii_multi};
 pub use error::{ParseError, ParseResult, Span};
 pub use latex::{parse_latex, parse_latex_multi};
 
-use ultron_core::{ExprId, Interner};
+use chronos_core::{ExprId, Interner};
 
 /// Parse with automatic format detection
 ///
@@ -50,13 +50,13 @@ pub fn parse_auto_multi(interner: &mut Interner, input: &str) -> ParseResult<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_auto_latex() {
         let mut interner = Interner::new();
         let expr = parse_auto(&mut interner, "x^2 + 1").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x^2 + 1");
     }
 
@@ -64,7 +64,7 @@ mod tests {
     fn test_auto_ascii() {
         let mut interner = Interner::new();
         let expr = parse_auto(&mut interner, "x + 1").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x + 1");
     }
 
@@ -72,7 +72,7 @@ mod tests {
     fn test_auto_fraction() {
         let mut interner = Interner::new();
         let expr = parse_auto(&mut interner, "\\frac{1}{2}").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "(1) / (2)");
     }
 }

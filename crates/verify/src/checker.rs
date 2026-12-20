@@ -1,6 +1,6 @@
 // Kernel proof checker - independent verification
 
-use ultron_core::{Expr, ExprId, Interner};
+use chronos_core::{Expr, ExprId, Interner};
 use crate::kernel::{Proof, Theorem, KernelError};
 
 /// Independent proof checker
@@ -224,7 +224,7 @@ impl ProofChecker {
     // Helper methods (simplified)
     fn mk_eq(&self, interner: &Interner, lhs: ExprId, rhs: ExprId) -> ExprId {
         interner.intern(Expr::Fun(
-            ultron_core::SymbolId::new(ultron_core::symbol::intern("=")),
+            chronos_core::SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![lhs, rhs],
         ))
     }
@@ -237,7 +237,7 @@ impl ProofChecker {
         false
     }
 
-    fn build_app(&self, _interner: &Interner, _f: ultron_core::SymbolId, _args: Vec<ExprId>) -> ExprId {
+    fn build_app(&self, _interner: &Interner, _f: chronos_core::SymbolId, _args: Vec<ExprId>) -> ExprId {
         unimplemented!()
     }
 
@@ -261,11 +261,11 @@ impl ProofChecker {
         Err(CheckerError::NotImplication)
     }
 
-    fn mk_forall(&self, _interner: &Interner, _var: ultron_core::SymbolId, _body: ExprId) -> ExprId {
+    fn mk_forall(&self, _interner: &Interner, _var: chronos_core::SymbolId, _body: ExprId) -> ExprId {
         unimplemented!()
     }
 
-    fn dest_forall(&self, _interner: &Interner, _e: &ExprId) -> Result<(ultron_core::SymbolId, ExprId), CheckerError> {
+    fn dest_forall(&self, _interner: &Interner, _e: &ExprId) -> Result<(chronos_core::SymbolId, ExprId), CheckerError> {
         Err(CheckerError::NotForall)
     }
 
@@ -306,7 +306,7 @@ pub enum CheckerError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_checker() {

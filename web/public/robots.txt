@@ -1,5 +1,5 @@
-# Ultron - Zero-cost symbolic AI
+# Chronos - Zero-cost symbolic AI
 User-agent: *
 Allow: /
 
-Sitemap: https://ultron.ai/sitemap.xml
+Sitemap: https://chronos.ai/sitemap.xml

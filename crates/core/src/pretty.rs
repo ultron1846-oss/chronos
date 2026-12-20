@@ -528,23 +528,47 @@ mod tests {
     #[test]
     fn test_latex_output() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.add(&[builder.int(1), builder.var(x)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
+
+        eprintln!("one: {:?}, var_x: {:?}, expr: {:?}", one, var_x, expr);
+        eprintln!("one expr: {:?}", interner.get(one));
+        eprintln!("var_x expr: {:?}", interner.get(var_x));
+        eprintln!("expr expr: {:?}", interner.get(expr));
 
         let latex = to_latex(&interner, expr);
-        assert!(latex.contains("1"));
-        assert!(latex.contains("x"));
+        eprintln!("latex output: '{}'", latex);
+        assert!(latex.contains("1"), "latex should contain '1', got: {}", latex);
+        assert!(latex.contains("x"), "latex should contain 'x', got: {}", latex);
     }
 
     #[test]
     fn test_ascii_output() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.mul(&[builder.int(2), builder.var(x)]);
+        let two = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(2)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.mul(&[two, var_x])
+        };
 
         let ascii = to_ascii(&interner, expr);
         assert_eq!(ascii, "2 * x");
@@ -553,10 +577,19 @@ mod tests {
     #[test]
     fn test_pow_latex() {
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
-
         let x = intern("x");
-        let expr = builder.pow(builder.var(x), builder.int(2));
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let two = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(2)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.pow(var_x, two)
+        };
 
         let latex = to_latex(&interner, expr);
         assert_eq!(latex, "x^{2}");

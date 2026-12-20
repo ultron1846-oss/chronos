@@ -1,9 +1,11 @@
 // Proof certificate export: Lean 4, Dedukti, binary
 
-use super::kernel::{Theorem, Proof, Certificate};
-use ultron_core::{Expr, ExprId, Interner};
+use super::kernel::{Theorem, Proof, Certificate as KernelCertificate};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use bincode::config::standard as bincode_standard;
+use base64::{encode as b64_encode, decode as b64_decode};
 
 /// Export format
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,7 +17,7 @@ pub enum ExportFormat {
 }
 
 /// Lean 4 proof term
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct Lean4Proof {
     pub theorem_name: String,
     pub statement: String,
@@ -23,7 +25,7 @@ pub struct Lean4Proof {
 }
 
 /// Dedukti proof term
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct DeduktiProof {
     pub theorem_name: String,
     pub statement: String,
@@ -31,14 +33,14 @@ pub struct DeduktiProof {
 }
 
 /// Binary proof format (compact)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct BinaryProof {
     pub version: u8,
     pub theorem: Theorem,
     pub metadata: ProofMetadata,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
 pub struct ProofMetadata {
     pub kernel_version: String,
     pub timestamp: u64,
@@ -101,12 +103,12 @@ fn export_binary(theorem: &Theorem) -> Result<String, String> {
         metadata,
     };
 
-    // Use bincode for compact binary
-    let bytes = bincode::encode_to_vec(&binary, bincode::config::standard())
+    // Use bincode v2 for compact binary
+    let bytes = bincode::encode_to_vec(&binary, bincode_standard())
         .map_err(|e| e.to_string())?;
 
     // Return as base64
-    Ok(base64::encode(&bytes))
+    Ok(b64_encode(&bytes))
 }
 
 fn export_json(theorem: &Theorem) -> Result<String, String> {
@@ -117,7 +119,7 @@ fn export_json(theorem: &Theorem) -> Result<String, String> {
 fn expr_to_lean4(interner: &Interner, expr: ExprId) -> String {
     let e = interner.get(expr);
     match e {
-        Expr::Var(sym) => ultron_core::symbol::symbol_str(*sym).to_string(),
+        Expr::Var(sym) => chronos_core::symbol::symbol_str(*sym).to_string(),
         Expr::Int(n) => n.to_string(),
         Expr::Rat(r) => format!("({} / {})", r.numer(), r.denom()),
         Expr::Float(f) => f.to_string(),
@@ -144,12 +146,12 @@ fn expr_to_lean4(interner: &Interner, expr: ExprId) -> String {
         Expr::Neg(e) => format!("-{}", expr_to_lean4(interner, *e)),
         Expr::Sub(a, b) => format!("{} - {}", expr_to_lean4(interner, *a), expr_to_lean4(interner, *b)),
         Expr::Div(a, b) => format!("{} / {}", expr_to_lean4(interner, *a), expr_to_lean4(interner, *b)),
-        _ => format!("/* {} */", ultron_core::to_ascii(interner, expr)),
+        _ => format!("/* {} */", chronos_core::to_ascii(interner, expr)),
     }
 }
 
 fn lean4_function_name(sym: SymbolId) -> String {
-    let s = ultron_core::symbol::symbol_str(sym);
+    let s = chronos_core::symbol::symbol_str(sym);
     match s {
         "=" => "=".to_string(),
         "<" => "<".to_string(),
@@ -204,8 +206,8 @@ pub fn import_certificate(
             serde_json::from_str(data).map_err(|e| e.to_string())
         }
         ExportFormat::Binary => {
-            let bytes = base64::decode(data).map_err(|e| e.to_string())?;
-            let (binary, _): (BinaryProof, _) = bincode::decode_from_slice(&bytes, bincode::config::standard())
+            let bytes = b64_decode(data).map_err(|e| e.to_string())?;
+            let (binary, _): (BinaryProof, _) = bincode::decode_from_slice(&bytes, bincode_standard())
                 .map_err(|e| e.to_string())?;
             Ok(binary.theorem)
         }
@@ -214,14 +216,14 @@ pub fn import_certificate(
 }
 
 /// Verify a certificate
-pub fn verify_certificate(cert: &Certificate) -> bool {
+pub fn verify_certificate(cert: &KernelCertificate) -> bool {
     cert.verify()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_lean4_function_names() {
@@ -230,7 +232,7 @@ mod tests {
 
     #[test]
     fn test_certificate_verify() {
-        let cert = Certificate {
+        let cert = KernelCertificate {
             theorem: Theorem {
                 name: "test".to_string(),
                 statement: ExprId::new(1),

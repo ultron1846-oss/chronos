@@ -2,7 +2,7 @@
 // Re-exports Fable neural engine from neural crate
 
 #[cfg(feature = "fable")]
-pub use ultron_neural::fable::{FableNeuralEngine, FableConfig, FableClient, FableError, ReasoningEffort};
+pub use chronos_neural::fable::{FableNeuralEngine, FableConfig, FableClient, FableError, ReasoningEffort};
 
 #[cfg(feature = "local_ai")]
-pub use ultron_neural::local_ai::{LocalAIEngine, LocalAIConfig, LocalAIError, LocalModelType, ReasoningEffort, LocalAIReasoningResult, ParsedUltronCommand};
+pub use chronos_neural::local_ai::{LocalAIEngine, LocalAIConfig, LocalAIError, LocalModelType, ReasoningEffort, LocalAIReasoningResult, ParsedChronosCommand};

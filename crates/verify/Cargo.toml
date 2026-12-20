@@ -1,14 +1,14 @@
 [package]
-name = "ultron-verify"
+name = "chronos-verify"
 version = "0.1.0"
 edition = "2021"
-description = "Proof checker and cross-validation for Ultron symbolic AI"
+description = "Proof checker and cross-validation for Chronos symbolic AI"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-ultron-core = { path = "../core" }
-ultron-proof = { path = "../proof" }
-ultron-calculus = { path = "../calculus" }
+chronos-core = { path = "../core" }
+chronos-proof = { path = "../proof" }
+chronos-calculus = { path = "../calculus" }
 thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

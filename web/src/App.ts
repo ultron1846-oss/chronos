@@ -1,339 +1,291 @@
-import { EditorPanel } from './components/EditorPanel';
-import { OutputPanel } from './components/OutputPanel';
-import { ProofPanel } from './components/ProofPanel';
-import { StatusBar } from './components/StatusBar';
-import { UltronEngine } from './utils/engine';
-import { ExampleLibrary } from './utils/examples';
+import { ChronosEngine } from './utils/engine';
+
+interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+  type?: 'text' | 'math' | 'error';
+}
 
 export class App {
-  private engine: UltronEngine;
-  private editor: EditorPanel;
-  private output: OutputPanel;
-  private proof: ProofPanel;
-  private statusBar: StatusBar;
-  private currentMode: 'calculate' | 'prove' | 'simplify' | 'calculus' | 'groebner' | 'natural' = 'calculate';
+  private engine: ChronosEngine;
+  private messages: Message[] = [];
   private rootEl: HTMLElement | null = null;
+  private messagesEl: HTMLElement | null = null;
+  private inputEl: HTMLTextAreaElement | null = null;
+  private sendBtn: HTMLButtonElement | null = null;
+  private isLoading = false;
 
   constructor() {
-    this.engine = new UltronEngine();
-    this.editor = new EditorPanel(this.onEditorChange.bind(this));
-    this.output = new OutputPanel();
-    this.proof = new ProofPanel();
-    this.statusBar = new StatusBar();
+    this.engine = new ChronosEngine();
   }
 
   mount(root: HTMLElement) {
     this.rootEl = root;
     root.innerHTML = this.render();
     this.bindElements();
-    this.editor.bind(this.rootEl.querySelector('.editor-container')!);
-    this.output.bind(this.rootEl.querySelector('.output-container')!);
-    this.proof.bind(this.rootEl.querySelector('.proof-container')!);
-    this.statusBar.bind(this.rootEl.querySelector('.status-bar')!);
-    this.loadExample('quadratic');
+    this.scrollToBottom();
+    this.inputEl?.focus();
   }
 
   private render(): string {
     return `
-      <header class="header">
-        <div class="header-left">
-          <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="6" fill="currentColor" opacity="0.1"/>
-            <path d="M8 16L14 22L24 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="16" cy="16" r="6" stroke="currentColor" stroke-width="1.5"/>
-          </svg>
-          <h1>Ultron</h1>
-          <span class="version">v0.1.0</span>
-        </div>
-        <nav class="mode-tabs" role="tablist">
-          <button class="mode-tab active" data-mode="calculate" role="tab" aria-selected="true">Calculate</button>
-          <button class="mode-tab" data-mode="simplify" role="tab" aria-selected="false">Simplify</button>
-          <button class="mode-tab" data-mode="calculus" role="tab" aria-selected="false">Calculus</button>
-          <button class="mode-tab" data-mode="groebner" role="tab" aria-selected="false">Gröbner</button>
-          <button class="mode-tab" data-mode="prove" role="tab" aria-selected="false">Prove</button>
-          <button class="mode-tab" data-mode="natural" role="tab" aria-selected="false">Natural Language</button>
-        </nav>
-        <div class="header-right">
-          <select class="example-select" id="example-select" aria-label="Load example">
-            <option value="">Examples...</option>
-          </select>
-          <button class="btn btn-secondary" id="clear-btn" title="Clear">Clear</button>
-          <button class="btn btn-primary" id="run-btn" title="Run (Ctrl+Enter)">Run</button>
-        </div>
-      </header>
+      <div class="chat-app">
+        <header class="chat-header">
+          <div class="header-left">
+            <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="32" height="32" rx="6" fill="currentColor" opacity="0.1"/>
+              <path d="M8 16L14 22L24 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="16" cy="16" r="6" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            <h1>Chronos</h1>
+            <span class="subtitle">Zero-cost in-browser math AI</span>
+          </div>
+          <div class="header-right">
+            <button class="btn btn-ghost" id="clear-btn" title="New chat">New Chat</button>
+            <button class="btn btn-ghost" id="theme-btn" title="Toggle theme">🌙</button>
+          </div>
+        </header>
 
-      <main class="main">
-        <div class="panels">
-          <section class="panel editor-panel">
-            <div class="panel-header">
-              <h2>Input</h2>
-              <div class="panel-actions">
-                <span class="char-count" id="char-count">0 chars</span>
-              </div>
+        <main class="chat-main" id="chat-main">
+          <div class="messages-container" id="messages-container">
+            <div class="messages" id="messages">
+              ${this.messages.map(m => this.renderMessage(m)).join('')}
+              ${this.messages.length === 0 ? this.renderWelcome() : ''}
             </div>
-            <div class="editor-container"></div>
-          </section>
+          </div>
 
-          <div class="panel-divider" id="divider" role="separator" aria-orientation="horizontal"></div>
-
-          <section class="panel output-panel">
-            <div class="panel-header">
-              <h2>Output</h2>
-              <div class="panel-actions">
-                <select class="output-format" id="output-format" aria-label="Output format">
-                  <option value="latex">LaTeX</option>
-                  <option value="ascii" selected>ASCII</option>
-                  <option value="mathml">MathML</option>
-                  <option value="json">JSON</option>
-                </select>
-                <button class="btn-icon" id="copy-btn" title="Copy output" aria-label="Copy output">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="9" y="9" width="13" height="13" rx="2"/>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <div class="output-container"></div>
-          </section>
-        </div>
-
-        <section class="panel proof-panel" id="proof-panel" style="display: none;">
-          <div class="panel-header">
-            <h2>Proof Steps</h2>
-            <div class="panel-actions">
-              <button class="btn-icon" id="export-proof-btn" title="Export proof" aria-label="Export proof">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="7 10 12 15 17 10"/>
-                  <line x1="12" y1="15" x2="12" y2="3"/>
+          <div class="input-area" id="input-area">
+            <div class="input-wrapper">
+              <textarea
+                id="chat-input"
+                class="chat-input"
+                placeholder="Ask me anything — differentiate x^2, integrate sin(x), prove (a+b)^2 = a^2+2ab+b^2, simplify 2x+3x..."
+                rows="1"
+                spellcheck="false"
+              ></textarea>
+              <button class="send-btn" id="send-btn" aria-label="Send">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"/>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
                 </svg>
               </button>
             </div>
+            <div class="input-hint">Press <kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for new line</div>
           </div>
-          <div class="proof-container"></div>
-        </section>
-      </main>
+        </main>
+      </div>
+    `;
+  }
 
-      <footer class="status-bar"></footer>
+  private renderWelcome(): string {
+    return `
+      <div class="welcome">
+        <svg class="welcome-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="12" fill="currentColor" opacity="0.1"/>
+          <path d="M16 32L28 44L48 20" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="32" cy="32" r="12" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <h2>Welcome to Chronos</h2>
+        <p>Your zero-cost, in-browser AI for mathematical proofs and reasoning</p>
+        <div class="examples">
+          <button class="example-chip" data-q="differentiate x^2 + 2x + 1">d/dx (x² + 2x + 1)</button>
+          <button class="example-chip" data-q="integrate sin(x) from 0 to pi">∫₀^π sin(x) dx</button>
+          <button class="example-chip" data-q="prove (a+b)^2 = a^2 + 2ab + b^2">Prove (a+b)² = a²+2ab+b²</button>
+          <button class="example-chip" data-q="simplify (x+1)^2 - (x-1)^2">Simplify (x+1)² - (x-1)²</button>
+          <button class="example-chip" data-q="solve x^2 - 5x + 6 = 0">Solve x² - 5x + 6 = 0</button>
+          <button class="example-chip" data-q="taylor series of e^x at 0">Taylor series of eˣ at 0</button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderMessage(msg: Message): string {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const isUser = msg.role === 'user';
+    const bubbleClass = isUser ? 'user' : 'assistant';
+    const avatar = isUser ? '🧑' : '🤖';
+    const name = isUser ? 'You' : 'Chronos';
+
+    let content = msg.content;
+    if (msg.type === 'math') {
+      content = `<pre class="math-result">${this.escapeHtml(msg.content)}</pre>`;
+    } else if (msg.type === 'error') {
+      content = `<pre class="error-result">${this.escapeHtml(msg.content)}</pre>`;
+    }
+
+    return `
+      <div class="message ${bubbleClass}">
+        <div class="message-avatar">${avatar}</div>
+        <div class="message-content">
+          <div class="message-header">
+            <span class="message-name">${name}</span>
+            <span class="message-time">${time}</span>
+          </div>
+          <div class="message-bubble">
+            ${content}
+          </div>
+        </div>
+      </div>
     `;
   }
 
   private bindElements() {
     if (!this.rootEl) return;
 
-    // Mode tabs
-    this.rootEl.querySelectorAll('.mode-tab').forEach(tab => {
-      tab.addEventListener('click', () => this.setMode(tab.getAttribute('data-mode')!));
-    });
+    this.messagesEl = this.rootEl.querySelector('#messages') as HTMLElement;
+    this.inputEl = this.rootEl.querySelector('#chat-input') as HTMLTextAreaElement;
+    this.sendBtn = this.rootEl.querySelector('#send-btn') as HTMLButtonElement;
 
-    // Example selector
-    const exampleSelect = this.rootEl.querySelector('#example-select') as HTMLSelectElement;
-    ExampleLibrary.getAll().forEach(ex => {
-      const opt = document.createElement('option');
-      opt.value = ex.id;
-      opt.textContent = ex.name;
-      exampleSelect.appendChild(opt);
-    });
-    exampleSelect.addEventListener('change', (e) => {
-      const value = (e.target as HTMLSelectElement).value;
-      if (value) this.loadExample(value);
-    });
+    // Send button
+    this.sendBtn?.addEventListener('click', () => this.send());
 
-    // Buttons
-    this.rootEl.querySelector('#run-btn')?.addEventListener('click', () => this.run());
-    this.rootEl.querySelector('#clear-btn')?.addEventListener('click', () => this.clear());
-    this.rootEl.querySelector('#copy-btn')?.addEventListener('click', () => this.copyOutput());
-    this.rootEl.querySelector('#export-proof-btn')?.addEventListener('click', () => this.exportProof());
-    this.rootEl.querySelector('#output-format')?.addEventListener('change', () => this.updateOutputFormat());
-
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    // Input handling
+    this.inputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        this.run();
-      }
-      if (e.key === 'Escape') {
-        this.clear();
+        this.send();
       }
     });
 
-    // Resizable divider
-    this.initResizable();
-  }
+    // Auto-resize textarea
+    this.inputEl?.addEventListener('input', () => this.autoResize());
 
-  private initResizable() {
-    const divider = this.rootEl?.querySelector('#divider') as HTMLElement;
-    const panels = this.rootEl?.querySelector('.panels') as HTMLElement;
-    if (!divider || !panels) return;
+    // Clear chat
+    this.rootEl.querySelector('#clear-btn')?.addEventListener('click', () => this.clearChat());
 
-    let isDragging = false;
-    let startX = 0;
-    let startLeftWidth = 0;
+    // Theme toggle
+    this.rootEl.querySelector('#theme-btn')?.addEventListener('click', () => this.toggleTheme());
 
-    divider.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      startX = e.clientX;
-      const leftPanel = panels.querySelector('.editor-panel') as HTMLElement;
-      startLeftWidth = leftPanel.offsetWidth;
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-      e.preventDefault();
+    // Example chips
+    this.rootEl.querySelectorAll('.example-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = chip.getAttribute('data-q');
+        if (q && this.inputEl) {
+          this.inputEl.value = q;
+          this.autoResize();
+          this.send();
+        }
+      });
     });
 
-    document.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      const deltaX = e.clientX - startX;
-      const newWidth = Math.max(200, Math.min(panels.offsetWidth - 200, startLeftWidth + deltaX));
-      (panels.querySelector('.editor-panel') as HTMLElement).style.flex = `0 0 ${newWidth}px`;
-    });
-
-    document.addEventListener('mouseup', () => {
-      if (isDragging) {
-        isDragging = false;
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-      }
-    });
+    // Initialize theme
+    this.initTheme();
   }
 
-  private setMode(mode: string) {
-    this.currentMode = mode as any;
-    this.rootEl?.querySelectorAll('.mode-tab').forEach(tab => {
-      const isActive = tab.getAttribute('data-mode') === mode;
-      tab.classList.toggle('active', isActive);
-      tab.setAttribute('aria-selected', isActive.toString());
-    });
+  private async send() {
+    const input = this.inputEl?.value.trim();
+    if (!input || this.isLoading) return;
 
-    // Show/hide proof panel
-    const proofPanel = this.rootEl?.querySelector('#proof-panel') as HTMLElement;
-    if (proofPanel) {
-      proofPanel.style.display = mode === 'prove' ? 'block' : 'none';
-    }
-
-    // Update editor placeholder
-    this.editor.setPlaceholder(this.getPlaceholderForMode(mode));
-    this.statusBar.setMode(mode);
-  }
-
-  private getPlaceholderForMode(mode: string): string {
-    switch (mode) {
-      case 'calculate': return 'Enter an expression (e.g., 2 + 2, sin(pi/2), x^2 + 2*x + 1)';
-      case 'simplify': return 'Enter expression to simplify (e.g., (x+1)^2 - (x-1)^2, sin(x)^2 + cos(x)^2)';
-      case 'calculus': return 'Enter expression for differentiation/integration (e.g., d/dx sin(x^2), ∫ x*e^x dx)';
-      case 'groebner': return 'Enter polynomials (one per line) and variables (comma-separated)';
-      case 'prove': return 'Enter goal and tactic script (see examples)';
-      case 'natural': return 'Ask in English (e.g., "differentiate x squared", "integrate x e^x from 0 to 1", "prove (x+y)^2 = x^2+2xy+y^2")';
-      default: return 'Enter expression...';
-    }
-  }
-
-  private async loadExample(id: string) {
-    const example = ExampleLibrary.get(id);
-    if (!example) return;
-
-    this.editor.setValue(example.input);
-    if (example.mode) this.setMode(example.mode);
-    this.statusBar.setMessage(`Loaded: ${example.name}`);
-  }
-
-  private async run() {
-    const input = this.editor.getValue().trim();
-    if (!input) return;
-
-    this.statusBar.setStatus('running', 'Computing...');
-    this.runBtnLoading(true);
+    this.isLoading = true;
+    this.addMessage({ role: 'user', content: input });
+    this.inputEl!.value = '';
+    this.autoResize();
+    this.setLoading(true);
 
     try {
-      let result: any;
-      switch (this.currentMode) {
-        case 'calculate':
-          result = await this.engine.calculate(input);
-          break;
-        case 'simplify':
-          result = await this.engine.simplify(input);
-          break;
-        case 'calculus':
-          result = await this.engine.calculus(input);
-          break;
-        case 'groebner':
-          result = await this.engine.groebner(input);
-          break;
-        case 'prove':
-          result = await this.engine.prove(input);
-          if (result.steps) {
-            this.proof.renderSteps(result.steps);
-            const proofPanel = this.rootEl?.querySelector('#proof-panel') as HTMLElement;
-            if (proofPanel) proofPanel.style.display = 'block';
-          }
-          break;
-        case 'natural':
-          result = await this.engine.naturalLanguage(input);
-          if (result.router_result) {
-            this.statusBar.setMessage(`Via ${result.router_result.selected_handler} (${(result.router_result.confidence * 100).toFixed(0)}%)`, 3000);
-          }
-          break;
+      // Try natural language first (handles all modes)
+      const result = await this.engine.naturalLanguage(input);
+
+      if (result.success) {
+        const output = this.formatResult(result);
+        this.addMessage({ role: 'assistant', content: output, type: 'math' });
+      } else {
+        this.addMessage({ role: 'assistant', content: result.error || 'Failed to process', type: 'error' });
       }
-
-      this.output.render(result, this.getOutputFormat());
-      this.statusBar.setStatus('success', 'Done');
     } catch (error) {
-      this.output.renderError(error instanceof Error ? error.message : 'Unknown error');
-      this.statusBar.setStatus('error', error instanceof Error ? error.message : 'Error');
+      this.addMessage({ role: 'assistant', content: error instanceof Error ? error.message : 'Unknown error', type: 'error' });
     } finally {
-      this.runBtnLoading(false);
+      this.isLoading = false;
+      this.setLoading(false);
+      this.inputEl?.focus();
     }
   }
 
-  private getOutputFormat(): string {
-    return (this.rootEl?.querySelector('#output-format') as HTMLSelectElement)?.value || 'ascii';
+  private formatResult(result: any): string {
+    if (result.chronos_command) {
+      return `**Command:** \`${result.chronos_command}\`\n\n**Result:**\n\`\`\`\n${result.output || result.value || 'Done'}\n\`\`\``;
+    }
+    return result.output || result.value || JSON.stringify(result, null, 2);
   }
 
-  private updateOutputFormat() {
-    const lastResult = this.output.getLastResult();
-    if (lastResult) {
-      this.output.render(lastResult, this.getOutputFormat());
+  private addMessage(msg: Message) {
+    this.messages.push(msg);
+    if (this.messagesEl) {
+      // Remove welcome if present
+      const welcome = this.messagesEl.querySelector('.welcome');
+      if (welcome) welcome.remove();
+
+      const msgEl = document.createElement('div');
+      msgEl.className = `message ${msg.role}`;
+      msgEl.innerHTML = this.renderMessage(msg).replace(/^<div class="message [^"]+">|<\/div>$/g, '');
+      this.messagesEl.appendChild(msgEl);
+      this.scrollToBottom();
     }
   }
 
-  private clear() {
-    this.editor.setValue('');
-    this.output.clear();
-    this.proof.clear();
-    this.statusBar.setStatus('idle', 'Ready');
-  }
-
-  private copyOutput() {
-    const text = this.output.getText();
-    if (text) {
-      navigator.clipboard.writeText(text);
-      this.statusBar.setMessage('Copied to clipboard', 2000);
+  private setLoading(loading: boolean) {
+    this.isLoading = loading;
+    if (this.sendBtn) {
+      this.sendBtn.disabled = loading;
+      this.sendBtn.innerHTML = loading
+        ? '<div class="spinner"></div>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+    }
+    if (this.inputEl) {
+      this.inputEl.disabled = loading;
+      this.inputEl.placeholder = loading ? 'Thinking...' : 'Ask me anything...';
     }
   }
 
-  private exportProof() {
-    const proof = this.proof.getProofData();
-    if (proof) {
-      const blob = new Blob([JSON.stringify(proof, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ultron-proof-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      this.statusBar.setMessage('Proof exported', 2000);
-    }
+  private scrollToBottom() {
+    this.messagesEl?.scrollTo({ top: this.messagesEl.scrollHeight, behavior: 'smooth' });
   }
 
-  private runBtnLoading(loading: boolean) {
-    const btn = this.rootEl?.querySelector('#run-btn') as HTMLButtonElement;
-    if (btn) {
-      btn.disabled = loading;
-      btn.textContent = loading ? 'Running...' : 'Run';
-    }
+  private autoResize() {
+    if (!this.inputEl) return;
+    this.inputEl.style.height = 'auto';
+    this.inputEl.style.height = Math.min(this.inputEl.scrollHeight, 150) + 'px';
   }
 
-  private onEditorChange(value: string) {
-    // Debounced auto-complete or validation could go here
+  private clearChat() {
+    this.messages = [];
+    if (this.messagesEl) {
+      this.messagesEl.innerHTML = this.renderWelcome();
+      this.bindExampleChips();
+    }
+    this.inputEl?.focus();
+  }
+
+  private bindExampleChips() {
+    this.rootEl?.querySelectorAll('.example-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = chip.getAttribute('data-q');
+        if (q && this.inputEl) {
+          this.inputEl.value = q;
+          this.autoResize();
+          this.send();
+        }
+      });
+    });
+  }
+
+  private toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+  }
+
+  private initTheme() {
+    const saved = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = saved || (prefersDark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  private escapeHtml(text: string): string {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
   }
 }

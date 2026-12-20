@@ -1,28 +1,38 @@
-// Native CLI for Ultron symbolic AI
+// Native CLI for Chronos symbolic AI
 //
-// Command-line interface for the Ultron symbolic mathematics system.
+// Command-line interface for the Chronos symbolic mathematics system.
 // Supports parsing, simplification, calculus, polynomial algebra,
 // theorem proving, and verification — all with zero cloud dependencies.
 //
 // Joke: Why use a CLI? Because GUIs are for people who like clicking "OK" 50 times.
 
 use clap::{Parser, Subcommand};
-use ultron_core::{Interner, ExprBuilder, ExprId, to_latex, to_ascii, to_mathml};
-use ultron_parser::{parse_auto, parse_latex, parse_ascii};
+use chronos_core::{Interner, ExprBuilder, ExprId, to_latex, to_ascii, to_mathml};
+use chronos_parser::{parse_auto, parse_latex, parse_ascii};
 #[cfg(feature = "simplify")]
-use ultron_simplify::{Simplifier, SimplifyError};
+use chronos_simplify::{Simplifier, SimplifyError};
 #[cfg(feature = "calculus")]
-use ultron_calculus::{differentiate, integrate, taylor_series, IntegralResult};
-use ultron_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_calculus::{differentiate, integrate, taylor_series, IntegralResult};
+use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
 #[cfg(feature = "proof")]
-use ultron_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
+use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
 #[cfg(feature = "verify")]
-// use ultron_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
+// use chronos_verify::{verify_proof, ProofChecker, CrossChecker, CrossCheckConfig, ExternalSystem};
 use anyhow::Result;
+use std::sync::Arc;
+
+#[cfg(feature = "native_server")]
+mod native_server;
+#[cfg(feature = "native_server")]
+use native_server::run_server;
+
+#[cfg(feature = "native_server")]
+use tokio;
+
 
 #[derive(Parser)]
-#[command(name = "ultron")]
-#[command(about = "Ultron Symbolic AI - Zero-cost, browser-native theorem prover and CAS", long_about = None)]
+#[command(name = "chronos")]
+#[command(about = "Chronos Symbolic AI - Zero-cost, browser-native theorem prover and CAS", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -158,8 +168,17 @@ enum Commands {
         #[arg(short, long, default_value = "all")]
         suite: String,
     },
+
+    #[cfg(feature = "native_server")]
+    /// Start native HTTP server serving web UI
+    Serve {
+        /// Port to listen on (default: 8080)
+        #[arg(short = 'p', long, default_value = "8080")]
+        port: u16,
+    },
 }
 
+#[cfg(feature = "cli")]
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
@@ -169,7 +188,7 @@ fn main() -> anyhow::Result<()> {
             let expr = match format.as_str() {
                 "latex" => parse_latex(&mut interner, &input)?,
                 "ascii" => parse_ascii(&mut interner, &input)?,
-                _ => ultron_parser::parse_auto(&mut interner, &input)?,
+                _ => chronos_parser::parse_auto(&mut interner, &input)?,
             };
             print_output(&interner, expr, &output);
         }
@@ -179,7 +198,7 @@ fn main() -> anyhow::Result<()> {
             let expr = match format.as_str() {
                 "latex" => parse_latex(&mut interner, &input)?,
                 "ascii" => parse_ascii(&mut interner, &input)?,
-                _ => ultron_parser::parse_auto(&mut interner, &input)?,
+                _ => chronos_parser::parse_auto(&mut interner, &input)?,
             };
 
             let mut simplifier = Simplifier::new(Arc::new(interner));
@@ -192,9 +211,9 @@ fn main() -> anyhow::Result<()> {
             let expr = match format.as_str() {
                 "latex" => parse_latex(&mut interner, &input)?,
                 "ascii" => parse_ascii(&mut interner, &input)?,
-                _ => ultron_parser::parse_auto(&mut interner, &input)?,
+                _ => chronos_parser::parse_auto(&mut interner, &input)?,
             };
-            let var = ultron_core::symbol::intern(&variable);
+            let var = chronos_core::symbol::intern(&variable);
             let deriv = differentiate(&mut interner, expr, var);
             print_output(&interner, deriv, &output);
         }
@@ -204,9 +223,9 @@ fn main() -> anyhow::Result<()> {
             let expr = match format.as_str() {
                 "latex" => parse_latex(&mut interner, &input)?,
                 "ascii" => parse_ascii(&mut interner, &input)?,
-                _ => ultron_parser::parse_auto(&mut interner, &input)?,
+                _ => chronos_parser::parse_auto(&mut interner, &input)?,
             };
-            let var = ultron_core::symbol::intern(&variable);
+            let var = chronos_core::symbol::intern(&variable);
             let result = if let (Some(lo), Some(hi)) = (lower, upper) {
                 let lo_expr = parse_auto(&mut interner, &lo)?;
                 let hi_expr = parse_auto(&mut interner, &hi)?;
@@ -227,12 +246,12 @@ fn main() -> anyhow::Result<()> {
             let expr = match format.as_str() {
                 "latex" => parse_latex(&mut interner, &input)?,
                 "ascii" => parse_ascii(&mut interner, &input)?,
-                _ => ultron_parser::parse_auto(&mut interner, &input)?,
+                _ => chronos_parser::parse_auto(&mut interner, &input)?,
             };
-            let var = ultron_core::symbol::intern(&variable);
+            let var = chronos_core::symbol::intern(&variable);
             let center_expr = parse_auto(&mut interner, &center)?;
             let mut series = taylor_series(&mut interner, expr, var, center_expr, order);
-            let poly = series.to_polynomial();
+            let poly = series.to_polynomial(&mut interner);
             print_output(&interner, poly, &output);
         }
         Commands::Groebner { input, variables, order } => {
@@ -241,8 +260,8 @@ fn main() -> anyhow::Result<()> {
                 .map(|s| parse_auto(&mut interner, s.trim()))
                 .collect();
             let exprs = exprs?;
-            let vars: Vec<ultron_core::SymbolId> = variables.split(',')
-                .map(|s| ultron_core::symbol::intern(s.trim()))
+            let vars: Vec<chronos_core::SymbolId> = variables.split(',')
+                .map(|s| chronos_core::symbol::intern(s.trim()))
                 .collect();
             let term_order = match order.as_str() {
                 "lex" => TermOrder::Lex,
@@ -260,16 +279,16 @@ fn main() -> anyhow::Result<()> {
             let goal_expr = parse_auto(&mut interner, &goal)?;
             let kernel = Kernel::new(interner);
             let mut interp = TacticInterpreter::new(kernel);
-            let mut builder = ProofBuilder::new(interp.kernel);
+            let mut builder = ProofBuilder::new(interp.kernel().clone());
             builder.goal(goal_expr);
             let tactics = parse_tactic_script(&script);
             for (name, args) in tactics {
                 let arg_exprs: Vec<ExprId> = args.iter()
-                    .map(|a| parse_auto(&mut builder.state.hypotheses, a))
-                    .collect::<Result<_>>()?;
-                builder.tactic(&name, arg_exprs)?;
+                    .map(|a| parse_auto(&mut builder.state_mut().interner, a))
+                    .collect::<Result<Vec<_>, _>>()?;
+                builder.tactic(&name, arg_exprs).map_err(|e| anyhow::anyhow!(e))?;
             }
-            let proof = builder.done()?;
+            let proof = builder.done().map_err(|e| anyhow::anyhow!(e))?;
             println!("Proof completed: {:?}", proof);
         }
         #[cfg(feature = "verify")]
@@ -287,6 +306,15 @@ fn main() -> anyhow::Result<()> {
         },
         Commands::Bench { suite } => {
             println!("Running benchmark suite: {}", suite);
+        },
+        #[cfg(feature = "native_server")]
+        Commands::Serve { port } => {
+            // Create a tokio runtime for the server
+            let rt = tokio::runtime::Runtime::new()?;
+            if let Err(e) = rt.block_on(run_server(port)) {
+                eprintln!("Server error: {}", e);
+                std::process::exit(1);
+            }
         },
         _ => println!("Command not available in this build"),
     }
@@ -306,10 +334,10 @@ fn run_repl() -> anyhow::Result<()> {
     use std::io::{self, Write};
 
     let mut interner = Interner::new();
-    println!("Ultron REPL (type :quit to exit)");
+    println!("Chronos REPL (type :quit to exit)");
 
     loop {
-        print!("ultron> ");
+        print!("chronos> ");
         io::stdout().flush()?;
 
         let mut input = String::new();
@@ -339,12 +367,12 @@ fn run_repl() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_cli_parse() {
         let mut interner = Interner::new();
-        let expr = ultron_parser::parse_auto(&mut interner, "x + 1").unwrap();
+        let expr = chronos_parser::parse_auto(&mut interner, "x + 1").unwrap();
         let ascii = to_ascii(&interner, expr);
         assert_eq!(ascii, "x + 1");
     }

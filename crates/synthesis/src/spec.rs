@@ -1,6 +1,6 @@
 //! Specification representations for synthesis
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::HashMap;
 
@@ -143,7 +143,7 @@ pub fn specs_equivalent(spec1: &Spec, spec2: &Spec) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
     use crate::{Example, Value};
 
     #[test]

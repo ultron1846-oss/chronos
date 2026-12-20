@@ -1,7 +1,7 @@
 // Special function rewrite rules
 
 use egg::{rewrite as rw, Rewrite};
-use ultron_core::Expr;
+use chronos_core::Expr;
 
 /// Special function identities
 pub fn special_rules() -> Vec<Rewrite<Expr, ()>> {
@@ -66,7 +66,7 @@ fn is_int(_s: &str) -> bool {
 mod tests {
     use super::*;
     use egg::{EGraph, Runner};
-    use ultron_core::Expr;
+    use chronos_core::Expr;
 
     #[test]
     fn test_special_rules_compile() {

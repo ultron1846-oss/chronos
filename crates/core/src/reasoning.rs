@@ -3,12 +3,14 @@
 use crate::{CoreError, ExprId, SymbolId, Interner};
 use std::collections::HashMap;
 use std::sync::Arc;
+use bincode::{Encode, Decode};
+use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "fable")]
 use lru::LruCache;
 
 /// A step in a proof or reasoning chain
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize, Encode, Decode)]
 pub struct ProofStep {
     pub step_number: usize,
     pub tactic: String,
@@ -212,17 +214,17 @@ pub trait FableReasoningEngine {
         context: &ReasoningContext,
     ) -> Result<Vec<String>, CoreError>;
 
-    /// Translate natural language to Ultron command
+    /// Translate natural language to Chronos command
     fn translate_natural_language(
         &self,
         text: &str,
         context: &ReasoningContext,
-    ) -> Result<ParsedUltronCommand, CoreError>;
+    ) -> Result<ParsedChronosCommand, CoreError>;
 }
 
-/// Parsed Ultron command from natural language
+/// Parsed Chronos command from natural language
 #[derive(Debug, Clone)]
-pub struct ParsedUltronCommand {
+pub struct ParsedChronosCommand {
     pub intent: String,
     pub command: String,
     pub confidence: f32,
@@ -232,7 +234,7 @@ pub struct ParsedUltronCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Interner;
+    use crate::{ExprBuilder, Interner};
 
     #[test]
     fn test_reasoning_context_creation() {
@@ -252,12 +254,26 @@ mod tests {
 
     #[test]
     fn test_add_step_and_hypothesis() {
-        let interner = Arc::new(Interner::new());
+        // Build expressions with a local interner first
+        let mut local_interner = Interner::new();
+        let x = crate::symbol::intern("x");
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.var(x)
+        };
+        let one = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.int(1)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.add(&[var_x, one])
+        };
+
+        let interner = Arc::new(local_interner);
         let mut ctx = ReasoningContext::new(Arc::clone(&interner));
 
-        let symbol = SymbolId::new(interner.intern("x"));
-        let expr = interner.parse("x + 1").unwrap();
-
+        let symbol = x; // SymbolId for "x"
         ctx.add_hypothesis(symbol, expr);
         assert_eq!(ctx.get_hypothesis(&symbol), Some(expr));
 
@@ -276,11 +292,25 @@ mod tests {
 
     #[test]
     fn test_memoization() {
-        let interner = Arc::new(Interner::new());
-        let mut ctx = ReasoningContext::with_cache_size(Arc::clone(&interner), 10);
+        // Build expressions with a local interner first
+        let mut local_interner = Interner::new();
+        let x = crate::symbol::intern("x");
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.var(x)
+        };
+        let one = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.int(1)
+        };
+        let input = {
+            let mut builder = ExprBuilder::new(&mut local_interner);
+            builder.add(&[var_x, one])
+        };
+        let output = input; // Same expression for this test
 
-        let input = interner.parse("x + 1").unwrap();
-        let output = interner.parse("x + 1").unwrap();
+        let interner = Arc::new(local_interner);
+        let mut ctx = ReasoningContext::with_cache_size(Arc::clone(&interner), 10);
 
         ctx.memoize(input, output);
         assert_eq!(ctx.get_cached(input), Some(output));

@@ -5,7 +5,7 @@ use pest::Parser;
 use pest::Parser as PestParser;
 use pest::iterators::Pair;
 use pest_derive::Parser;
-use ultron_core::{ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{ExprBuilder, ExprId, Interner, SymbolId};
 
 #[derive(Parser)]
 #[grammar = "ascii.pest"]
@@ -86,14 +86,14 @@ impl AsciiParser {
             }
             Rule::variable => {
                 let name = pair.as_str();
-                let sym = ultron_core::symbol::intern(name);
+                let sym = chronos_core::symbol::intern(name);
                 Ok(builder.var(sym))
             }
             Rule::function => {
                 let mut inner = pair.into_inner();
                 let name_pair = inner.next().unwrap();
                 let name = name_pair.as_str();
-                let sym = ultron_core::symbol::intern(name);
+                let sym = chronos_core::symbol::intern(name);
 
                 let mut args = Vec::new();
                 for arg_pair in inner {
@@ -109,13 +109,13 @@ impl AsciiParser {
                     // d(expr)/dvar
                     let expr = Self::parse_pair(builder, inner.next().unwrap())?;
                     let var_name = inner.next().unwrap().as_str();
-                    let var = ultron_core::symbol::intern(var_name);
+                    let var = chronos_core::symbol::intern(var_name);
                     Ok(builder.deriv(expr, var))
                 } else {
                     // diff(expr, var)
                     let expr = Self::parse_pair(builder, first_token)?;
                     let var_name = inner.next().unwrap().as_str();
-                    let var = ultron_core::symbol::intern(var_name);
+                    let var = chronos_core::symbol::intern(var_name);
                     Ok(builder.deriv(expr, var))
                 }
             }
@@ -123,7 +123,7 @@ impl AsciiParser {
                 let mut inner = pair.into_inner();
                 let expr = Self::parse_pair(builder, inner.next().unwrap())?;
                 let var_name = inner.next().unwrap().as_str();
-                let var = ultron_core::symbol::intern(var_name);
+                let var = chronos_core::symbol::intern(var_name);
 
                 let mut lower = None;
                 let mut upper = None;
@@ -140,14 +140,14 @@ impl AsciiParser {
                 let mut inner = pair.into_inner();
                 let expr = Self::parse_pair(builder, inner.next().unwrap())?;
                 let var_name = inner.next().unwrap().as_str();
-                let var = ultron_core::symbol::intern(var_name);
+                let var = chronos_core::symbol::intern(var_name);
                 let point = Self::parse_pair(builder, inner.next().unwrap())?;
 
-                let mut dir = ultron_core::expr::LimitDir::Both;
+                let mut dir = chronos_core::expr::LimitDir::Both;
                 if let Some(dir_pair) = inner.next() {
                     match dir_pair.as_str() {
-                        "+" => dir = ultron_core::expr::LimitDir::Plus,
-                        "-" => dir = ultron_core::expr::LimitDir::Minus,
+                        "+" => dir = chronos_core::expr::LimitDir::Plus,
+                        "-" => dir = chronos_core::expr::LimitDir::Minus,
                         _ => {}
                     }
                 }
@@ -163,7 +163,7 @@ impl AsciiParser {
                     }
                     rows.push(row);
                 }
-                let matrix_expr = ultron_core::expr::Expr::Matrix(rows);
+                let matrix_expr = chronos_core::expr::Expr::Matrix(rows);
                 Ok(builder.intern(matrix_expr))
             }
             Rule::piecewise => {
@@ -174,7 +174,7 @@ impl AsciiParser {
                     let cond = Self::parse_pair(builder, inner.next().unwrap())?;
                     pairs.push((cond, body));
                 }
-                let piecewise_expr = ultron_core::expr::Expr::Piecewise(pairs.into());
+                let piecewise_expr = chronos_core::expr::Expr::Piecewise(pairs.into());
                 Ok(builder.intern(piecewise_expr))
             }
             _ => Err(ParseError::UnexpectedToken {
@@ -206,13 +206,13 @@ pub fn parse_ascii_multi(interner: &mut Interner, input: &str) -> ParseResult<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_parse_simple() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "x + 1").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x + 1");
     }
 
@@ -220,7 +220,7 @@ mod tests {
     fn test_parse_function() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "sin(x)").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "sin(x)");
     }
 
@@ -228,7 +228,7 @@ mod tests {
     fn test_parse_power() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "x^2").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert_eq!(ascii, "x^2");
     }
 
@@ -236,7 +236,7 @@ mod tests {
     fn test_parse_derivative() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "diff(x^2, x)").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("d("));
     }
 
@@ -244,7 +244,7 @@ mod tests {
     fn test_parse_integral() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "integral(x, x)").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("integral"));
     }
 
@@ -252,7 +252,7 @@ mod tests {
     fn test_parse_matrix() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "[1, 2; 3, 4]").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("["));
     }
 
@@ -260,7 +260,7 @@ mod tests {
     fn test_parse_piecewise() {
         let mut interner = Interner::new();
         let expr = parse_ascii(&mut interner, "piecewise(x if x > 0, -x if x < 0)").unwrap();
-        let ascii = ultron_core::to_ascii(&interner, expr);
+        let ascii = chronos_core::to_ascii(&interner, expr);
         assert!(ascii.contains("piecewise"));
     }
 }

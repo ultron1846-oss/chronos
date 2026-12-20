@@ -1,6 +1,6 @@
 //! Quantum mechanics: Dirac notation, commutators, perturbation theory
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -309,7 +309,7 @@ pub mod harmonic_oscillator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_commutator() {

@@ -281,7 +281,7 @@ pub fn rational_reconstruction(modular_results: &[Vec<Polynomial>], primes: &[Bi
 mod tests {
     use super::*;
     use super::arithmetic::*;
-    use ultron_core::SymbolId;
+    use chronos_core::SymbolId;
 
     #[test]
     fn test_f4_compile() {

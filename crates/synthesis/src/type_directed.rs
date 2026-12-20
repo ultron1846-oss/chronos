@@ -1,6 +1,6 @@
 //! Type-directed synthesis (Myth-style)
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
+use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
 use std::sync::Arc;
 use std::collections::{HashMap, HashSet, VecDeque};
 use super::{Spec, TypeSig, Type, Program, super::SynthesisError};
@@ -363,7 +363,7 @@ pub mod polymorphic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_type_directed_basic() {

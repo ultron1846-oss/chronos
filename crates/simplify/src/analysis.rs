@@ -1,7 +1,7 @@
 // Custom egg analyses for constant folding, polynomial detection, etc.
 
 use egg::{Analysis, DidMerge, EGraph, Language, Id};
-use ultron_core::{Expr, ExprId, OrderedFloat, SymbolId};
+use chronos_core::{Expr, ExprId, OrderedFloat, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};

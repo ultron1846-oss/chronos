@@ -1,7 +1,7 @@
-//! Natural language understanding layer for Ultron
+//! Natural language understanding layer for Chronos
 //! Maps English → symbolic commands using small local model
 
-use ultron_core::{Expr, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -79,11 +79,13 @@ pub enum EntityLabel {
 
 pub struct LanguageEngine {
     interner: Arc<Interner>,
+    #[cfg(feature = "onnx")]
     model: Option<LanguageModel>,
     pattern_parser: PatternParser,
     entity_extractor: EntityExtractor,
 }
 
+#[cfg(feature = "onnx")]
 struct LanguageModel {
     session: ort::Session,
     tokenizer: tokenizers::Tokenizer,
@@ -102,38 +104,38 @@ impl LanguageEngine {
     pub fn new(interner: Arc<Interner>) -> Result<Self, LanguageError> {
         Ok(Self {
             interner: Arc::clone(&interner),
+            #[cfg(feature = "onnx")]
             model: None,
             pattern_parser: PatternParser::new(),
             entity_extractor: EntityExtractor::new(),
         })
     }
 
+    #[cfg(feature = "onnx")]
     pub async fn load_model(&mut self, model_path: &str, tokenizer_path: &str) -> Result<(), LanguageError> {
-        #[cfg(feature = "ort")]
-        {
-            use ort::{Session, SessionBuilder};
+        use ort::{Session, SessionBuilder};
 
-            let session = SessionBuilder::new()
-                .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?
-                .with_model_from_file(model_path)
-                .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
+        let session = SessionBuilder::new()
+            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?
+            .with_model_from_file(model_path)
+            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 
-            let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
-                .map_err(|e| LanguageError::TokenizerError(e.to_string()))?;
+        let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
+            .map_err(|e| LanguageError::TokenizerError(e.to_string()))?;
 
-            let intent_labels = Self::default_intent_labels();
+        let intent_labels = Self::default_intent_labels();
 
-            self.model = Some(LanguageModel {
-                session,
-                tokenizer,
-                intent_labels,
-            });
-            Ok(())
-        }
-        #[cfg(not(feature = "ort"))]
-        {
-            Err(LanguageError::ModelNotLoaded)
-        }
+        self.model = Some(LanguageModel {
+            session,
+            tokenizer,
+            intent_labels,
+        });
+        Ok(())
+    }
+
+    #[cfg(not(feature = "onnx"))]
+    pub async fn load_model(&mut self, _model_path: &str, _tokenizer_path: &str) -> Result<(), LanguageError> {
+        Err(LanguageError::ModelNotLoaded)
     }
 
     pub fn parse(&self, text: &str) -> Result<ParsedCommand, LanguageError> {
@@ -149,6 +151,7 @@ impl LanguageEngine {
         }
 
         // Fall back to neural model if loaded
+        #[cfg(feature = "onnx")]
         if let Some(model) = &self.model {
             return self.parse_with_model(text, model);
         }
@@ -164,6 +167,7 @@ impl LanguageEngine {
         })
     }
 
+    #[cfg(feature = "onnx")]
     fn parse_with_model(&self, text: &str, model: &LanguageModel) -> Result<ParsedCommand, LanguageError> {
         let encoding = model.tokenizer.encode(text, true)
             .map_err(|e| LanguageError::TokenizerError(e.to_string()))?;
@@ -461,8 +465,8 @@ impl EntityExtractor {
     }
 }
 
-/// Convert parsed command to Ultron engine calls
-pub fn command_to_ultron(cmd: &ParsedCommand) -> Result<String, LanguageError> {
+/// Convert parsed command to Chronos engine calls
+pub fn command_to_chronos(cmd: &ParsedCommand) -> Result<String, LanguageError> {
     let intent = &cmd.intent;
     let script = match intent {
         MathIntent::Differentiate { expr, variable } => {
@@ -532,7 +536,7 @@ pub fn command_to_ultron(cmd: &ParsedCommand) -> Result<String, LanguageError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_pattern_parsing() {
@@ -557,7 +561,7 @@ mod tests {
             original_text: "derivative of sin(x^2)".to_string(),
             entities: vec![],
         };
-        let script = command_to_ultron(&cmd).unwrap();
+        let script = command_to_chronos(&cmd).unwrap();
         assert!(script.contains("differentiate"));
         assert!(script.contains("sin(x^2)"));
         assert!(script.contains("x"));

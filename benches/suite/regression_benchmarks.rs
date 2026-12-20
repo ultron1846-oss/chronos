@@ -3,12 +3,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use std::fs;
 use std::path::Path;
-use ultron_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
-use ultron_parser::parse_auto;
-use ultron_simplify::Simplifier;
-use ultron_calculus::{differentiate, integrate, taylor_series};
-use ultron_polynomial::{expr_to_poly, groebner_basis, TermOrder};
-use ultron_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder};
+use chronos_core::{Interner, ExprBuilder, ExprId, SymbolId, symbol};
+use chronos_parser::parse_auto;
+use chronos_simplify::Simplifier;
+use chronos_calculus::{differentiate, integrate, taylor_series};
+use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder};
 use walkdir::WalkDir;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -255,7 +255,7 @@ fn bench_wasm_size_regression(c: &mut Criterion) {
 
     group.bench_function("wasm_binary_size", |b| {
         b.iter(|| {
-            let wasm_path = Path::new("../../web/pkg/ultron_cli_bg.wasm");
+            let wasm_path = Path::new("../../web/pkg/chronos_cli_bg.wasm");
             if wasm_path.exists() {
                 let size = fs::metadata(wasm_path).unwrap().len() as f64 / 1024.0;
                 black_box(size)
@@ -267,7 +267,7 @@ fn bench_wasm_size_regression(c: &mut Criterion) {
 
     group.bench_function("js_bundle_size", |b| {
         b.iter(|| {
-            let js_path = Path::new("../../web/pkg/ultron_cli.js");
+            let js_path = Path::new("../../web/pkg/chronos_cli.js");
             if js_path.exists() {
                 let size = fs::metadata(js_path).unwrap().len() as f64 / 1024.0;
                 black_box(size)

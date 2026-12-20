@@ -1,7 +1,7 @@
 // Step-by-step proof explanation generator
 
 use super::kernel::{Theorem, Proof};
-use ultron_core::{Expr, ExprId, Interner};
+use chronos_core::{Expr, ExprId, Interner, SymbolId};
 use std::collections::HashMap;
 
 /// Explanation format
@@ -45,7 +45,7 @@ pub fn explain_proof(
     // Extract steps from proof
     extract_proof_steps(interner, &theorem.proof, &mut steps, &mut step_num);
 
-    let statement = ultron_core::to_latex(interner, theorem.statement);
+    let statement = chronos_core::to_latex(interner, theorem.statement);
     let conclusion = format!("Therefore, {} is proved.", theorem.name);
 
     Explanation {
@@ -68,8 +68,8 @@ fn extract_proof_steps(
             step_number: *step_num,
             tactic: "refl".to_string(),
             description: format!("Reflexivity: {} = {}",
-                ultron_core::to_ascii(interner, *e),
-                ultron_core::to_ascii(interner, *e)),
+                chronos_core::to_ascii(interner, *e),
+                chronos_core::to_ascii(interner, *e)),
             before: Some(*e),
             after: Some(*e),
             justification: "Everything is equal to itself".to_string(),
@@ -107,7 +107,7 @@ fn extract_proof_steps(
                 step_number: *step_num,
                 tactic: "cong".to_string(),
                 description: format!("Apply congruence for function {}",
-                    ultron_core::symbol::symbol_str(*f)),
+                    chronos_core::symbol::symbol_str(*f)),
                 before: None,
                 after: None,
                 justification: "If arguments are equal, function applications are equal".to_string(),
@@ -119,8 +119,8 @@ fn extract_proof_steps(
                 step_number: *step_num,
                 tactic: "rw".to_string(),
                 description: format!("Rewrite using {} = {}",
-                    ultron_core::to_ascii(interner, *from),
-                    ultron_core::to_ascii(interner, *to)),
+                    chronos_core::to_ascii(interner, *from),
+                    chronos_core::to_ascii(interner, *to)),
                 before: Some(*from),
                 after: Some(*to),
                 justification: "Substitute equals for equals".to_string(),
@@ -129,7 +129,7 @@ fn extract_proof_steps(
         Proof::Simp(e) => ExplanationStep {
             step_number: *step_num,
             tactic: "simp".to_string(),
-            description: format!("Simplify {}", ultron_core::to_ascii(interner, *e)),
+            description: format!("Simplify {}", chronos_core::to_ascii(interner, *e)),
             before: Some(*e),
             after: Some(*e),
             justification: "Simplification by computation and rewriting".to_string(),
@@ -145,7 +145,7 @@ fn extract_proof_steps(
         Proof::Assume(e) => ExplanationStep {
             step_number: *step_num,
             tactic: "assume".to_string(),
-            description: format!("Assume {}", ultron_core::to_ascii(interner, *e)),
+            description: format!("Assume {}", chronos_core::to_ascii(interner, *e)),
             before: None,
             after: Some(*e),
             justification: "Assumption introduced".to_string(),
@@ -167,18 +167,18 @@ fn extract_proof_steps(
             ExplanationStep {
                 step_number: *step_num,
                 tactic: "forall_intro".to_string(),
-                description: format!("Generalize over {}", ultron_core::symbol::symbol_str(*var)),
+                description: format!("Generalize over {}", chronos_core::symbol::symbol_str(*var)),
                 before: None,
                 after: None,
                 justification: "Universal generalization".to_string(),
             }
         }
-        Proof::ExistsIntro(witness, p) => {
-            extract_proof_steps(interner, p, steps, step_num);
+        Proof::ExistsIntro(witness, _prop) => {
+            // prop is an ExprId (the proposition), not a Proof, so we can't extract steps
             ExplanationStep {
                 step_number: *step_num,
                 tactic: "exists_intro".to_string(),
-                description: format!("Provide witness {}", ultron_core::to_ascii(interner, *witness)),
+                description: format!("Provide witness {}", chronos_core::to_ascii(interner, *witness)),
                 before: None,
                 after: None,
                 justification: "Existential introduction".to_string(),
@@ -204,7 +204,7 @@ fn extract_proof_steps(
             ExplanationStep {
                 step_number: *step_num,
                 tactic: "cases".to_string(),
-                description: format!("Case analysis on {}", ultron_core::to_ascii(interner, *expr)),
+                description: format!("Case analysis on {}", chronos_core::to_ascii(interner, *expr)),
                 before: None,
                 after: None,
                 justification: "Exhaustive case analysis".to_string(),
@@ -217,6 +217,37 @@ fn extract_proof_steps(
             before: Some(*fn_expr),
             after: Some(*arg),
             justification: "(λx. t) u = t[u/x]".to_string(),
+        },
+        Proof::ForallElim(p, e) => {
+            extract_proof_steps(interner, p, steps, step_num);
+            ExplanationStep {
+                step_number: *step_num,
+                tactic: "forall_elim".to_string(),
+                description: "Instantiate universal quantifier".to_string(),
+                before: None,
+                after: Some(*e),
+                justification: "If ∀x. P(x) then P(e)".to_string(),
+            }
+        }
+        Proof::ExistsElim(p, var, body) => {
+            extract_proof_steps(interner, p, steps, step_num);
+            extract_proof_steps(interner, body, steps, step_num);
+            ExplanationStep {
+                step_number: *step_num,
+                tactic: "exists_elim".to_string(),
+                description: format!("Eliminate existential using {}", chronos_core::symbol::symbol_str(*var)),
+                before: None,
+                after: None,
+                justification: "If ∃x. P(x) and P(x) → Q then Q".to_string(),
+            }
+        }
+        Proof::Apply { .. } => ExplanationStep {
+            step_number: *step_num,
+            tactic: "apply".to_string(),
+            description: "Apply lemma".to_string(),
+            before: None,
+            after: None,
+            justification: "Apply a previously proven lemma".to_string(),
         }
     };
     steps.push(step);
@@ -319,7 +350,7 @@ fn render_html(explanation: &Explanation) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_explain_refl() {

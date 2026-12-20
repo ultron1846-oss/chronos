@@ -1,4 +1,4 @@
-// Polynomial arithmetic and Gröbner bases for Ultron symbolic AI
+// Polynomial arithmetic and Gröbner bases for Chronos symbolic AI
 //
 // Implements multivariate polynomial arithmetic, factorization, and
 // Gröbner basis computation (F4 algorithm). Used for solving polynomial
@@ -17,7 +17,7 @@ pub use arithmetic::{Monomial, Polynomial, Coeff, gcd, resultant, square_free_fa
 pub use factorization::{hensel_lift, berlekamp_factor, cantor_zassenhaus};
 pub use groebner::{F4Algorithm, TermOrder, modular_groebner, rational_reconstruction};
 
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 
 /// Convert expression to polynomial (if possible)
 ///
@@ -56,12 +56,12 @@ pub fn groebner_basis(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::Interner;
+    use chronos_core::Interner;
 
     #[test]
     fn test_poly_basic() {
         let interner = Interner::new();
-        let x = SymbolId::new(ultron_core::symbol::intern("x"));
+        let x = SymbolId::new(chronos_core::symbol::intern("x"));
 
         let mut p = Polynomial::new(vec![x]);
         p.terms.insert(Monomial::new(vec![1]), Coeff::Int(BigInt::from(2)));

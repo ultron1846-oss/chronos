@@ -1,7 +1,7 @@
 // Certified numerical computation: norm_num tactic
 
 use super::kernel::{Kernel, Proof, Theorem};
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -53,9 +53,9 @@ impl NormNum {
                 if let Expr::Int(n) = interner.get(*exp) {
                     let n_i64: i64 = n.clone().try_into().map_err(|_| "Exponent too large")?;
                     if n_i64 >= 0 {
-                        b.pow(n_i64 as u32)
+                        b.pow(n_i64 as i32)
                     } else {
-                        (BigRational::one() / b).pow((-n_i64) as u32)
+                        (BigRational::one() / b).pow((-n_i64) as i32)
                     }
                 } else {
                     return Err("Non-integer exponent".to_string());
@@ -79,7 +79,7 @@ impl NormNum {
                 -v
             }
             Expr::Fun(name, args) => {
-                let fname = ultron_core::symbol::symbol_str(*name);
+                let fname = chronos_core::symbol::symbol_str(*name);
                 match fname {
                     "abs" => {
                         let v = self.eval(interner, args[0])?;
@@ -126,7 +126,7 @@ impl NormNum {
     ) -> Result<Proof, String> {
         if self.are_equal(interner, a, b)? {
             Ok(Proof::Simp(interner.intern(Expr::Fun(
-                SymbolId::new(ultron_core::symbol::intern("=")),
+                chronos_core::symbol::intern("="),
                 smallvec::smallvec![a, b],
             ))))
         } else {
@@ -200,7 +200,7 @@ impl NormNum {
                     return Err("Division by interval containing zero".to_string());
                 }
 
-                let candidates = [alo / blo, alo / bhi, ahi / blo, ahi / bhi];
+                let candidates = [alo.clone() / blo.clone(), alo.clone() / bhi.clone(), ahi.clone() / blo.clone(), ahi / bhi];
                 let lo = candidates.iter().min().unwrap().clone();
                 let hi = candidates.iter().max().unwrap().clone();
                 Ok((lo, hi))
@@ -225,7 +225,7 @@ pub fn norm_num(
     let e = interner.get(goal);
     match e {
         Expr::Fun(sym, args) if args.len() == 2 => {
-            let fname = ultron_core::symbol::symbol_str(*sym);
+            let fname = chronos_core::symbol::symbol_str(*sym);
             if fname == "=" {
                 let proof = norm.prove_eq(interner, args[0], args[1])?;
                 Ok(proof)
@@ -249,8 +249,8 @@ pub fn norm_num_ext(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, ExprBuilder};
-    use ultron_core::symbol::intern;
+    use chronos_core::{Interner, ExprBuilder};
+    use chronos_core::symbol::intern;
 
     #[test]
     fn test_norm_num_basic() {
@@ -259,7 +259,7 @@ mod tests {
 
         let expr = builder.add(&[builder.int(2), builder.int(3)]);
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(5)],
         );
 
@@ -274,7 +274,7 @@ mod tests {
 
         let expr = builder.mul(&[builder.int(6), builder.int(7)]);
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(42)],
         );
 
@@ -289,7 +289,7 @@ mod tests {
 
         let expr = builder.pow(builder.int(2), builder.int(10));
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(1024)],
         );
 
@@ -304,7 +304,7 @@ mod tests {
 
         let expr = builder.sub(builder.int(10), builder.int(3));
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(7)],
         );
 
@@ -319,7 +319,7 @@ mod tests {
 
         let expr = builder.div(builder.int(20), builder.int(4));
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(5)],
         );
 
@@ -334,7 +334,7 @@ mod tests {
 
         let expr = builder.neg(builder.int(5));
         let goal = builder.fun(
-            SymbolId::new(ultron_core::symbol::intern("=")),
+            SymbolId::new(chronos_core::symbol::intern("=")),
             smallvec::smallvec![expr, builder.int(-5)],
         );
 

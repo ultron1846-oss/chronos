@@ -1,15 +1,15 @@
 // Integration tests for the proof system
 
-use ultron_core::{Interner, ExprBuilder};
-use ultron_core::symbol::intern;
-use ultron_proof::{Kernel, ProofBuilder, TacticInterpreter, parse_tactic_script};
+use chronos_core::{Interner, ExprBuilder};
+use chronos_core::symbol::intern;
+use chronos_proof::{Kernel, ProofBuilder, TacticInterpreter, parse_tactic_script};
 use smallvec::smallvec;
 
 #[test]
 fn test_kernel_basic() {
     let interner = Interner::new();
-    let kernel = ultron_proof::Kernel::new(interner);
-    let proof = ultron_proof::Proof::Trivial;
+    let kernel = chronos_proof::Kernel::new(interner);
+    let proof = chronos_proof::Proof::Trivial;
     let result = kernel.check(&proof);
     assert!(result.is_ok());
 }
@@ -17,7 +17,7 @@ fn test_kernel_basic() {
 #[test]
 fn test_proof_builder_add_have_and_goal() {
     let interner = Interner::new();
-    let kernel = ultron_proof::Kernel::new(interner);
+    let kernel = chronos_proof::Kernel::new(interner);
     let mut builder = ProofBuilder::new(kernel);
 
     let mut interner2 = Interner::new();
@@ -41,7 +41,7 @@ fn test_proof_builder_add_have_and_goal() {
 #[test]
 fn test_tactic_interpreter_register() {
     let interner = Interner::new();
-    let kernel = ultron_proof::Kernel::new(interner);
+    let kernel = chronos_proof::Kernel::new(interner);
     let interp = TacticInterpreter::new(kernel);
 
     // Check that built-in tactics are registered
@@ -76,7 +76,7 @@ fn test_parse_tactic_script() {
 #[test]
 fn test_proof_builder_trivial() {
     let interner = Interner::new();
-    let kernel = ultron_proof::Kernel::new(interner);
+    let kernel = chronos_proof::Kernel::new(interner);
     let mut builder = ProofBuilder::new(kernel);
 
     // Test that we can create a trivial proof
@@ -90,7 +90,7 @@ fn test_proof_builder_trivial() {
     let interner3 = interner2;
     let true_expr = interner3.parse("true").unwrap();
 
-    let mut builder = ProofBuilder::new(ultron_proof::Kernel::new(Interner::new()));
+    let mut builder = ProofBuilder::new(chronos_proof::Kernel::new(Interner::new()));
     builder.goal(true_expr);
 
     // Apply trivial tactic

@@ -1,6 +1,6 @@
-// Core expression DAG with hash-consing for Ultron symbolic AI
+// Core expression DAG with hash-consing for Chronos symbolic AI
 //
-// The foundation of Ultron. Provides:
+// The foundation of Chronos. Provides:
 // - Interned expression DAG (hash-consed for O(1) equality)
 // - Symbol table for variable management
 // - Pretty printing (ASCII, LaTeX, MathML)
@@ -39,9 +39,9 @@ pub mod serialize;
 pub mod symbol;
 
 // Re-exports
-pub use expr::{Expr, ExprBuilder, ExprId, Interner, OrderedFloat};
+pub use expr::{Expr, ExprBuilder, ExprId, Interner, OrderedFloat, fold_expr, map_expr};
 pub use pretty::{to_ascii, to_latex, to_mathml, OutputStyle, PrettyConfig, PrettyPrinter};
-pub use reasoning::{ProofStep, ReasoningContext, FableReasoningEngine, FableReasoningResult, ParsedUltronCommand};
+pub use reasoning::{ProofStep, ReasoningContext, FableReasoningEngine, FableReasoningResult, ParsedChronosCommand};
 pub use serialize::{deserialize_expr, serialize_expr, ExprBundle, LimitDir, SExpr};
 pub use symbol::{intern, init_symbol_table, symbol_str, SymbolId, SymbolTable};
 
@@ -62,10 +62,20 @@ mod tests {
     fn test_init() {
         init();
         let mut interner = Interner::new();
-        let mut builder = ExprBuilder::new(&mut interner);
 
         let x = intern("x");
-        let expr = builder.add(&[builder.int(1), builder.var(x)]);
+        let one = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.int(1)
+        };
+        let var_x = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.var(x)
+        };
+        let expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.add(&[one, var_x])
+        };
 
         let latex = to_latex(&interner, expr);
         assert!(latex.contains("1"));

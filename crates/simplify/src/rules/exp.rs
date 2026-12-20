@@ -1,7 +1,7 @@
 // Exponential rewrite rules
 
 use egg::{rewrite as rw, Rewrite};
-use ultron_core::Expr;
+use chronos_core::Expr;
 
 /// Exponential identities
 pub fn exp_rules() -> Vec<Rewrite<Expr, ()>> {
@@ -36,7 +36,7 @@ pub fn exp_rules() -> Vec<Rewrite<Expr, ()>> {
 mod tests {
     use super::*;
     use egg::{EGraph, Runner};
-    use ultron_core::Expr;
+    use chronos_core::Expr;
 
     #[test]
     fn test_exp_rules_compile() {

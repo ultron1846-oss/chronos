@@ -1,6 +1,6 @@
 // Sparse polynomial arithmetic
 
-use ultron_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -462,7 +462,7 @@ pub fn square_free_factor(_poly: &Polynomial) -> Vec<(Polynomial, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ultron_core::{Interner, SymbolId};
+    use chronos_core::{Interner, SymbolId};
 
     #[test]
     fn test_monomial_multiply() {
