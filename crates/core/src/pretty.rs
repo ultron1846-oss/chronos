@@ -109,7 +109,22 @@ impl<'a> PrettyPrinter<'a> {
             }
             Expr::Fun(name, args) => {
                 let fname = self.fun_name_latex(*name);
-                if args.is_empty() {
+                let infix_op = match fname.as_str() {
+                    "=" | "==" => Some("="),
+                    "!=" => Some("\\neq"),
+                    "<=" => Some("\\leq"),
+                    ">=" => Some("\\geq"),
+                    "<" => Some("<"),
+                    ">" => Some(">"),
+                    _ => None,
+                };
+                if args.len() == 2 {
+                    if let Some(op) = infix_op {
+                        format!("{} {} {}", self.print_expr(args[0]), op, self.print_expr(args[1]))
+                    } else {
+                        format!("{}({}, {})", fname, self.print_expr(args[0]), self.print_expr(args[1]))
+                    }
+                } else if args.is_empty() {
                     fname
                 } else {
                     let args_str = args
@@ -376,7 +391,9 @@ impl<'a> PrettyPrinter<'a> {
             Expr::Pow(base, exp) => format!("{}^{}", self.print_expr(*base), self.print_expr(*exp)),
             Expr::Fun(name, args) => {
                 let fname = symbol_str(*name);
-                if args.is_empty() {
+                if args.len() == 2 && matches!(fname, "=" | "==" | "!=" | "<" | ">" | "<=" | ">=") {
+                    format!("{} {} {}", self.print_expr(args[0]), fname, self.print_expr(args[1]))
+                } else if args.is_empty() {
                     fname.to_string()
                 } else {
                     let args_str = args

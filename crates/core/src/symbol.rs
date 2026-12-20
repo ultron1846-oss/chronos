@@ -71,6 +71,11 @@ impl SymbolTable {
 
     /// Intern a string, returning its SymbolId
     pub fn intern(&mut self, s: &str) -> SymbolId {
+        // Pest spans for non-atomic rules can include trailing implicit
+        // whitespace ("x "); symbol names never carry meaningful edge
+        // whitespace, so trim defensively. (Without this, "x " and "x"
+        // get different ids and break solving/printing.)
+        let s = s.trim();
         if let Some(&id) = self.str_to_id.get(s) {
             return id;
         }

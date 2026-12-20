@@ -905,10 +905,23 @@ fn try_prove(interner: &Interner, goal: ExprId) -> Option<(String, String)> {
     for tactic in ["ring", "norm_num", "trivial", "linarith"] {
         let mut builder = ProofBuilder::new(Kernel::new(interner.clone()));
         builder.goal(goal);
-        if builder.tactic(tactic, vec![]).is_err() {
-            continue;
+        match builder.tactic(tactic, vec![]) {
+            Ok(()) => {}
+            Err(e) => {
+                if std::env::var_os("CHRONOS_DEBUG").is_some() {
+                    eprintln!("[try_prove] tactic {} error: {}", tactic, e);
+                }
+                continue;
+            }
         }
-        if let Ok(proof) = builder.done() {
+        match builder.done() {
+            Err(e) => {
+                if std::env::var_os("CHRONOS_DEBUG").is_some() {
+                    eprintln!("[try_prove] done() after {} failed: {}", tactic, e);
+                }
+                continue;
+            }
+            Ok(proof) => {
             // done() already kernel-checked; fetch the theorem for the
             // human-readable explanation steps.
             let mut kernel = Kernel::new(interner.clone());
@@ -1157,6 +1170,24 @@ fn solve_answer(interner: &mut Interner, raw: &str, lower: &str) -> Option<Strin
 }
 
 /// Generic "what is / calculate / compute / evaluate <expr>" questions.
+/// Does `text` use spelled-out arithmetic ("12 times 7", "square root
+/// of 144", "two hundred plus fifty")? Such questions belong to the
+/// word-arithmetic path; the symbolic parser would otherwise happily
+/// parse just the first number and short-circuit with a wrong answer.
+fn contains_word_math(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if lower.contains("square root") {
+        return true;
+    }
+    words_of(&lower).iter().any(|w| {
+        matches!(
+            *w,
+            "times" | "plus" | "minus" | "multiplied" | "divided" | "squared"
+                | "cubed" | "equals"
+        ) || (is_number_word(w) && !matches!(*w, "a" | "an" | "and"))
+    })
+}
+
 fn what_is_answer(interner: &mut Interner, raw: &str, lower: &str) -> Option<String> {
     let mut rest: Option<&str> = None;
     for needle in ["what is", "how much is", "calculate", "compute", "evaluate", "find"] {
@@ -1166,6 +1197,9 @@ fn what_is_answer(interner: &mut Interner, raw: &str, lower: &str) -> Option<Str
         }
     }
     let rest = rest?.trim().trim_start_matches("the ").trim();
+    if contains_word_math(rest) {
+        return None; // let the word-arithmetic path handle it
+    }
     let Some(expr) = try_parse(interner, rest) else {
         return None; // let the word-arithmetic path have a go
     };
@@ -1418,7 +1452,9 @@ fn arithmetic_answer(interner: &mut Interner, raw: &str, _lower: &str) -> Option
                 | "cubed" | "equals" | "square" | "root"
         ) || (is_number_word(w) && !matches!(*w, "a" | "an" | "and"))
     });
-    if !changed && !word_math && !looks_like_english(raw) {
+    if !changed && !word_math {
+        // Not actually arithmetic-shaped (e.g. "Who wrote Hamlet?"):
+        // stay out of the way so the caller can answer honestly.
         return None;
     }
     let expr = try_parse_statement(interner, &candidate)?;
