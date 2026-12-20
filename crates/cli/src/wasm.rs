@@ -11,7 +11,7 @@ use chronos_core::{Interner, ExprBuilder, ExprId, SymbolId, to_latex, to_ascii, 
 use chronos_parser::{parse_auto, parse_latex, parse_ascii};
 use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
 #[cfg(feature = "calculus")]
-use chronos_calculus::{differentiate, integrate, taylor_series, IntegralResult};
+use chronos_calculus::{definite_integral, differentiate, integrate, taylor_series, IntegralResult};
 // Proof/Verify/Simplify types need wasm-bindgen support - gated for now
 // #[cfg(feature = "proof")]
 // use chronos_proof::{Kernel, Proof, TacticInterpreter, ProofBuilder, parse_tactic_script};
@@ -340,7 +340,7 @@ impl ChronosEngine {
 
         let interner = Arc::get_mut(&mut self.interner).unwrap();
         let mut series = taylor_series(interner, id, var, center_expr, order);
-        let poly = series.to_polynomial();
+        let poly = series.to_polynomial(interner);
 
         CalculusResult {
             success: true,
