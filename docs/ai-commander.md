@@ -84,11 +84,16 @@ plus a line telling you the local AI was unavailable and why.
 
 ## Limitations (honest list)
 
-- **Speed**: generation recomputes the full sequence each step (no KV
-  cache), capped at 96 new tokens. On CPU a 135M model typically answers
-  in a few seconds; the 0.5B is slower.
-- **Model format**: exports that *require* `past_key_values` inputs are
-  not supported by the runner (`crates/cli/src/ai_onnx.rs`).
+- **Speed**: capped at 96 new tokens. Exports with a KV cache
+  (`past_key_values` inputs, like the default SmolLM2 export) decode
+  incrementally; plain exports without past inputs fall back to
+  re-feeding the full sequence each step. On CPU a 135M model answers
+  in about a second or two; the 0.5B is slower.
+- **Model format**: the runner adapts to the graph's declared inputs
+  (`past_key_values.*`, `position_ids`) via session metadata
+  (`crates/cli/src/ai_onnx.rs`). Empty-past shapes assume
+  SmolLM2-135M's 3 KV heads × 64 head-dim unless overridden with
+  `CHRONOS_AI_KV_HEADS` / `CHRONOS_AI_HEAD_DIM`.
 - **Quality**: a 135M model will misunderstand some phrasings. That's
   expected — validation + fallback exist precisely so a wrong JSON
   command degrades to the built-in English handling instead of a wrong
