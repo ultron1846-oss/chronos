@@ -35,7 +35,7 @@ impl Grammar {
     pub fn new(interner: Arc<Interner>, start: &str) -> Self {
         Self {
             rules: HashMap::new(),
-            start: SymbolId::new(interner.intern(start)),
+            start: chronos_core::symbol::intern(start),
             types: HashMap::new(),
         }
     }
@@ -178,7 +178,7 @@ pub mod dsl {
         let mut g = Grammar::new(Arc::clone(&interner), "Bool");
         let bool_nt = g.start;
         let bool_type = Type::Bool;
-        let int_nt = SymbolId::new(interner.intern("Int"));
+        let int_nt = chronos_core::symbol::intern("Int");
 
         // Bool ::= Bool && Bool
         g.add_typed_rule(bool_nt, bool_type.clone(), Production::Function("&&".to_string(), vec![bool_nt, bool_nt]), vec![bool_type.clone(), bool_type.clone()]);

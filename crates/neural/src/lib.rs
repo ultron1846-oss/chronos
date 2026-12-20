@@ -20,6 +20,8 @@ pub mod premise_sel;
 pub mod guided_search;
 pub mod language;
 pub mod router;
+#[cfg(feature = "commander")]
+pub mod commander;
 #[cfg(feature = "fable")]
 pub mod fable;
 #[cfg(feature = "local_ai")]
@@ -165,10 +167,6 @@ impl NeuralEngine {
                 "Local AI not initialized. Call init_local_ai() first.".to_string()
             )))
         }
-    }
-
-    pub fn parse_natural_language(&self, text: &str) -> Result<language::ParsedCommand, NeuralError> {
-        self.language.parse(text)
     }
 
     /// Route through multiple AIs, get best Chronos command

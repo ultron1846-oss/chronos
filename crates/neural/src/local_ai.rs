@@ -350,7 +350,7 @@ Output as JSON:
 
         // Parse JSON response
         let predictions: Vec<serde_json::Value> = serde_json::from_str(&response)
-            .map_err(|e| LocalAIError::InferenceError(e.to_string()))?;
+            .map_err(|e| LocalAIError::InferenceFailed(e.to_string()))?;
 
         let results = predictions.into_iter()
             .filter_map(|v| {
@@ -406,23 +406,23 @@ Output as JSON:
             let input_shape = [1, seq_len as i64];
 
             let input_ids_tensor = Tensor::from_array((input_ids.as_slice(), &input_shape[..]))
-                .map_err(|e| LocalAIError::InferenceError(e.to_string()))?;
+                .map_err(|e| LocalAIError::InferenceFailed(e.to_string()))?;
             let attention_mask_tensor = Tensor::from_array((attention_mask.as_slice(), &input_shape[..]))
-                .map_err(|e| LocalAIError::InferenceError(e.to_string()))?;
+                .map_err(|e| LocalAIError::InferenceFailed(e.to_string()))?;
 
             // Run inference
             let outputs = session.run(inputs![
                 "input_ids" => input_ids_tensor,
                 "attention_mask" => attention_mask_tensor
-            ]?).map_err(|e| LocalAIError::InferenceError(e.to_string()))?;
+            ]?).map_err(|e| LocalAIError::InferenceFailed(e.to_string()))?;
 
             // Extract logits from output
             let logits = outputs.get("logits")
                 .or_else(|| outputs.values().next())
-                .ok_or_else(|| LocalAIError::InferenceError("No output tensor found".to_string()))?;
+                .ok_or_else(|| LocalAIError::InferenceFailed("No output tensor found".to_string()))?;
 
             let logits_tensor = logits.try_extract_tensor::<f32>()
-                .map_err(|e| LocalAIError::InferenceError(e.to_string()))?;
+                .map_err(|e| LocalAIError::InferenceFailed(e.to_string()))?;
 
             // Get the last token's logits for next token prediction
             let vocab_size = logits_tensor.shape()[2] as usize;

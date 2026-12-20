@@ -349,8 +349,8 @@ mod tests {
     fn test_alc_subsumption() {
         let interner = Arc::new(Interner::new());
         let reasoner = DLReasoner::new(Arc::clone(&interner));
-        let a = SymbolId::new(interner.intern("A"));
-        let b = SymbolId::new(interner.intern("B"));
+        let a = chronos_core::symbol::intern("A");
+        let b = chronos_core::symbol::intern("B");
         let c_a = Concept::Atomic(a);
         let c_b = Concept::Atomic(b);
         let result = reasoner.subsumption(c_a, c_b).unwrap();
@@ -362,7 +362,7 @@ mod tests {
     fn test_concept_satisfiability() {
         let interner = Arc::new(Interner::new());
         let reasoner = DLReasoner::new(Arc::clone(&interner));
-        let a = SymbolId::new(interner.intern("A"));
+        let a = chronos_core::symbol::intern("A");
         let c = Concept::And(Box::new(Concept::Atomic(a)), Box::new(Concept::Not(Box::new(Concept::Atomic(a)))));
         let result = reasoner.is_satisfiable(c).unwrap();
         assert!(!result); // A ⊓ ¬A is unsatisfiable

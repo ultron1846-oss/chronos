@@ -241,6 +241,22 @@ fn extract_proof_steps(
                 justification: "If ∃x. P(x) and P(x) → Q then Q".to_string(),
             }
         }
+        Proof::Subst(eq, from, to, body) => {
+            extract_proof_steps(interner, eq, steps, step_num);
+            extract_proof_steps(interner, body, steps, step_num);
+            ExplanationStep {
+                step_number: *step_num,
+                tactic: "subst".to_string(),
+                description: format!(
+                    "Substitute equals for equals: rewrite by {} = {}",
+                    chronos_core::to_ascii(interner, *from),
+                    chronos_core::to_ascii(interner, *to)
+                ),
+                before: Some(*to),
+                after: Some(*from),
+                justification: "If from = to, a proposition about to may be rewritten as a proposition about from".to_string(),
+            }
+        }
         Proof::Apply { .. } => ExplanationStep {
             step_number: *step_num,
             tactic: "apply".to_string(),

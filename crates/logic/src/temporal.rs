@@ -180,7 +180,7 @@ impl TemporalChecker {
                 let f_states = self.eval_ctl(*f, model)?;
                 let mut z = f_states.clone();
                 loop {
-                    let ex_z = self.eval_ctl(CTLFormula::EX(Box::new(CTLFormula::Atomic(SymbolId::new(self.interner.intern(""))))), model)?;
+                    let ex_z = self.eval_ctl(CTLFormula::EX(Box::new(CTLFormula::Atomic(chronos_core::symbol::intern("")))), model)?;
                     // Simplified: compute EX Z
                     let mut new_z = z.clone();
                     for (state, next) in &model.transitions {
@@ -384,7 +384,7 @@ mod tests {
         let s1 = model.add_state("s1");
         model.add_transition(s0, s1);
         model.add_transition(s1, s0);
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         model.label_state(s0, &[p]);
     }
 
@@ -397,7 +397,7 @@ mod tests {
         let s1 = model.add_state("s1");
         model.add_transition(s0, s1);
         model.add_transition(s1, s1);
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         model.label_state(s0, &[p]);
 
         let formula = CTLFormula::EF(Box::new(CTLFormula::Atomic(p)));

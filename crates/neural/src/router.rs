@@ -296,8 +296,7 @@ impl AiHandler for HuggingFaceHandler {
             language::MathIntent::Differentiate { .. } |
             language::MathIntent::Integrate { .. } |
             language::MathIntent::Solve { .. } |
-            language::MathIntent::Simplify { .. } |
-            language::MathIntent::Translate { .. }
+            language::MathIntent::Simplify { .. }
         )
     }
 
@@ -739,23 +738,23 @@ mod tests {
         assert!(handlers.iter().any(|h| h.name == "pattern_parser"));
     }
 
-    #[test]
-    fn test_routing() {
+    #[tokio::test]
+    async fn test_routing() {
         let interner = Arc::new(Interner::new());
         let router = MultiAiRouter::new(Arc::clone(&interner)).unwrap();
 
-        let result = router.route("differentiate x^2 with respect to x").unwrap();
+        let result = router.route("differentiate x^2 with respect to x").await.unwrap();
         assert!(result.chronos_command.contains("differentiate"));
         assert!(result.confidence > 0.8);
     }
 
-    #[test]
-    fn test_specialty_routing() {
+    #[tokio::test]
+    async fn test_specialty_routing() {
         let interner = Arc::new(Interner::new());
         let mut router = MultiAiRouter::new(Arc::clone(&interner)).unwrap();
         router.set_strategy(RoutingStrategy::SpecialtyFirst);
 
-        let result = router.route("integrate x*e^x from 0 to 1").unwrap();
+        let result = router.route("integrate x*e^x from 0 to 1").await.unwrap();
         assert!(result.chronos_command.contains("integrate"));
     }
 }

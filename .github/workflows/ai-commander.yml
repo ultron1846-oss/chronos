@@ -1,0 +1,56 @@
+name: AI Commander smoke test
+
+# Manual only (workflow_dispatch): downloads the small SmolLM2 ONNX
+# commander model, builds chronos-cli with --features ai, runs the
+# commander unit tests, and demos both the deterministic English path
+# and the local-AI path. Exists because the dev sandbox has no Rust
+# toolchain and no Hugging Face egress; GitHub runners have both.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  commander:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang (needed to build ort / onnxruntime-sys)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+          clang --version | head -n 1
+
+      - name: Show Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Download SmolLM2 commander model (~80MB)
+        run: bash scripts/download-ai-model.sh
+
+      - name: Commander validation/execution unit tests
+        run: cargo test -p chronos-cli --features ai ai_command
+
+      - name: Build chronos with AI commander
+        run: cargo build -p chronos-cli --features ai
+
+      - name: Demo - deterministic English (no model involved)
+        run: ./target/debug/chronos ask -q "What is the derivative of x^3?"
+
+      - name: Demo - via local AI commander
+        run: |
+          ./target/debug/chronos ask --ai -q "What is the derivative of x^3 with respect to x?" | tee ai-demo-output.txt
+          {
+            echo "## AI commander demo"
+            echo '```'
+            cat ai-demo-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload demo output
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-commander-demo-output
+          path: ai-demo-output.txt

@@ -310,10 +310,10 @@ pub mod lagrangian {
             let mut equations = Vec::new();
             for q in &self.coordinates {
                 // ∂L/∂q - d/dt(∂L/∂q̇) = 0
-                let q_dot = SymbolId::new(self.interner.intern(&format!("{}_dot", self.interner.resolve(*q))));
+                let q_dot = SymbolId::new(self.interner.intern(&format!("{}_dot", chronos_core::symbol::symbol_str(*q))));
                 let dL_dq = differentiate(self.interner.clone(), self.lagrangian, *q);
                 let dL_dqdot = differentiate(self.interner.clone(), self.lagrangian, q_dot);
-                let d_dt_dL_dqdot = differentiate(self.interner.clone(), dL_dqdot, SymbolId::new(self.interner.intern("t")));
+                let d_dt_dL_dqdot = differentiate(self.interner.clone(), dL_dqdot, chronos_core::symbol::intern("t"));
                 let eq = chronos_core::ExprBuilder::new(Arc::clone(&self.interner)).sub(dL_dq, d_dt_dL_dqdot);
                 equations.push(eq);
             }
@@ -322,9 +322,9 @@ pub mod lagrangian {
 
         pub fn hamiltonian(&self) -> ExprId {
             let builder = ExprBuilder::new(Arc::clone(&self.interner));
-            let mut h = builder.integer(0);
+            let mut h = builder.int(0);
             for q in &self.coordinates {
-                let q_dot = SymbolId::new(self.interner.intern(&format!("{}_dot", self.interner.resolve(*q))));
+                let q_dot = SymbolId::new(self.interner.intern(&format!("{}_dot", chronos_core::symbol::symbol_str(*q))));
                 let p = differentiate(self.interner.clone(), self.lagrangian, q_dot);
                 let p_qdot = builder.mul(p, q_dot);
                 h = builder.add(h, p_qdot);
@@ -373,7 +373,7 @@ pub mod hamiltonian {
 
         pub fn poisson_bracket(&self, f: ExprId, g: ExprId) -> ExprId {
             let builder = ExprBuilder::new(Arc::clone(&self.interner));
-            let mut bracket = builder.integer(0);
+            let mut bracket = builder.int(0);
             for (q, p) in self.coordinates.iter().zip(self.momenta.iter()) {
                 let df_dq = differentiate(self.interner.clone(), f, *q);
                 let df_dp = differentiate(self.interner.clone(), f, *p);
@@ -461,7 +461,7 @@ mod tests {
         let m = interner.parse("m").unwrap();
         let a = interner.parse("a").unwrap();
         let F = laws.apply("f=ma", &[("m", m), ("a", a)]).unwrap();
-        assert_eq!(interner.to_string(F), "m * a");
+        assert_eq!(chronos_core::pretty::to_ascii(&interner, F), "m * a");
     }
 
     #[test]
@@ -471,7 +471,7 @@ mod tests {
 
         let m = interner.parse("m").unwrap();
         let E = laws.apply("e=mc^2", &[("m", m)]).unwrap();
-        let e_str = interner.to_string(E);
+        let e_str = chronos_core::pretty::to_ascii(&interner, E);
         assert!(e_str.contains("c") && e_str.contains("^ 2"));
     }
 

@@ -94,7 +94,7 @@ impl TacticPredictor {
     }
 
     fn heuristic_predict(&self, goal: ExprId, context: &[ExprId]) -> Result<Vec<(String, f32)>, TacticPredError> {
-        let goal_str = self.interner.to_string(goal);
+        let goal_str = chronos_core::pretty::to_ascii(&self.interner, goal);
         let mut predictions = Vec::new();
 
         // Simple heuristics based on goal structure
@@ -193,7 +193,7 @@ impl StructuralEncoder {
     fn extract_features(&self, expr: ExprId, features: &mut [f32]) {
         // Extract structural features from expression
         // Node types, depth, operators, etc.
-        let expr_str = self.interner.to_string(expr);
+        let expr_str = chronos_core::pretty::to_ascii(&self.interner, expr);
 
         // Simple bag-of-words / n-gram features
         let operators = ["+", "-", "*", "/", "^", "=", "<", ">", "<=", ">=", "&&", "||", "!", "sin", "cos", "exp", "log"];
@@ -244,7 +244,7 @@ impl TransformerEncoder {
 #[cfg(feature = "onnx")]
 impl Encoder for TransformerEncoder {
     fn encode_goal(&self, goal: ExprId) -> Vec<f32> {
-        let text = self.interner.to_string(goal);
+        let text = chronos_core::pretty::to_ascii(&self.interner, goal);
         let encoding = self.tokenizer.encode(text, true).unwrap();
         // Get embeddings from transformer
         vec![0.0; 768] // Placeholder

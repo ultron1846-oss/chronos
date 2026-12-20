@@ -474,8 +474,8 @@ mod tests {
 
     fn test_polynomial_add() {
         let mut interner = Interner::new();
-        let x = SymbolId::new(intern("x"));
-        let y = SymbolId::new(intern("y"));
+        let x = chronos_core::symbol::intern("x");
+        let y = chronos_core::symbol::intern("y");
 
         let mut p1 = Polynomial::new(vec![x, y]);
         p1.terms.insert(Monomial::new(vec![1, 0]), Coeff::Int(BigInt::from(2)));

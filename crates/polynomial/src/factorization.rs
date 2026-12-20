@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn test_derivative() {
-        let x = SymbolId::new(chronos_core::symbol::intern("x"));
+        let x = chronos_core::symbol::intern("x");
         let mut p = Polynomial::new(vec![x]);
         p.terms.insert(Monomial::new(vec![2]), Coeff::Int(BigInt::from(3))); // 3x²
 

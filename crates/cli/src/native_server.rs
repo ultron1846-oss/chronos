@@ -111,7 +111,7 @@ mod native_server_impl {
             .map_err(|e| format!("LocalAI load failed: {}", e))?;
 
         let interner = Arc::new(Interner::new());
-        let result = engine.translate_natural_language_local(&input, &chronos_core::ReasoningContext::default()).await
+        let result = engine.translate_natural_language_local(&input, &chronos_core::ReasoningContext::new(Arc::clone(&interner))).await
             .map_err(|e| format!("LocalAI translate failed: {}", e))?;
 
         serde_json::to_string(&result)
@@ -145,7 +145,7 @@ mod native_server_impl {
 
         let interner = Arc::new(Interner::new());
         let goal_id = ExprId::from(goal.parse::<u32>().unwrap_or(0));
-        let context_obj = chronos_core::ReasoningContext::default();
+        let context_obj = chronos_core::ReasoningContext::new(Arc::clone(&interner));
 
         let results = engine.predict_tactic_local(goal_id, &context_obj, budget).await
             .map_err(|e| format!("LocalAI predict failed: {}", e))?;
@@ -184,7 +184,7 @@ mod native_server_impl {
         let candidate_ids: Vec<ExprId> = candidates.iter()
             .map(|c| ExprId::from(c.parse::<u32>().unwrap_or(0)))
             .collect();
-        let context_obj = chronos_core::ReasoningContext::default();
+        let context_obj = chronos_core::ReasoningContext::new(Arc::clone(&interner));
 
         let results = engine.select_premises_local(goal_id, &candidate_ids, k, &context_obj).await
             .map_err(|e| format!("LocalAI select failed: {}", e))?;

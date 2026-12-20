@@ -71,7 +71,7 @@ pub mod dirac {
         pub fn hamiltonian(interner: Arc<Interner>, potential: ExprId) -> Self {
             let p = Self::momentum(Arc::clone(&interner));
             let builder = ExprBuilder::new(Arc::clone(&interner));
-            let kinetic = builder.div(builder.mul(p.expr, p.expr), builder.mul(builder.integer(2), builder.symbol("m")));
+            let kinetic = builder.div(builder.mul(p.expr, p.expr), builder.mul(builder.int(2), builder.symbol("m")));
             let h = builder.add(kinetic, potential);
             Self::new(interner, "H", h, true)
         }
@@ -79,7 +79,7 @@ pub mod dirac {
 
     pub fn inner_product(bra: &Bra, ket: &Ket) -> ExprId {
         // <bra|ket>
-        bra.ket // Simplified
+        bra.expr // Simplified
     }
 
     pub fn outer_product(ket: &Ket, bra: &Bra) -> ExprId {
@@ -220,7 +220,7 @@ pub mod angular_momentum {
     pub fn eigenvalue_j2(interner: Arc<Interner>, j: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
         // J^2 |j,m> = j(j+1)ħ^2 |j,m>
-        builder.mul(j, builder.add(j, builder.integer(1)))
+        builder.mul(j, builder.add(j, builder.int(1)))
     }
 
     pub fn eigenvalue_jz(interner: Arc<Interner>, m: ExprId) -> ExprId {
@@ -271,8 +271,8 @@ pub mod harmonic_oscillator {
         let builder = ExprBuilder::new(Arc::clone(&interner));
         let p = builder.symbol("p");
         let x = builder.symbol("x");
-        let kinetic = builder.div(builder.mul(p, p), builder.mul(builder.integer(2), mass));
-        let potential = builder.mul(builder.div(builder.mul(mass, builder.mul(omega, omega)), builder.integer(2)), builder.mul(x, x));
+        let kinetic = builder.div(builder.mul(p, p), builder.mul(builder.int(2), mass));
+        let potential = builder.mul(builder.div(builder.mul(mass, builder.mul(omega, omega)), builder.int(2)), builder.mul(x, x));
         builder.add(kinetic, potential)
     }
 
@@ -280,7 +280,7 @@ pub mod harmonic_oscillator {
         let builder = ExprBuilder::new(Arc::clone(&interner));
         let x = builder.symbol("x");
         let p = builder.symbol("p");
-        let mhw = builder.sqrt(builder.div(builder.mul(mass, omega), builder.mul(builder.integer(2), builder.symbol("hbar"))));
+        let mhw = builder.sqrt(builder.div(builder.mul(mass, omega), builder.mul(builder.int(2), builder.symbol("hbar"))));
         builder.mul(mhw, builder.add(x, builder.div(p, builder.mul(builder.complex(0, 1), builder.mul(mass, omega)))))
     }
 
@@ -288,7 +288,7 @@ pub mod harmonic_oscillator {
         let builder = ExprBuilder::new(Arc::clone(&interner));
         let x = builder.symbol("x");
         let p = builder.symbol("p");
-        let mhw = builder.sqrt(builder.div(builder.mul(mass, omega), builder.mul(builder.integer(2), builder.symbol("hbar"))));
+        let mhw = builder.sqrt(builder.div(builder.mul(mass, omega), builder.mul(builder.int(2), builder.symbol("hbar"))));
         builder.mul(mhw, builder.sub(x, builder.div(p, builder.mul(builder.complex(0, 1), builder.mul(mass, omega)))))
     }
 
@@ -317,7 +317,7 @@ mod tests {
         let x = interner.parse("x").unwrap();
         let p = interner.parse("p").unwrap();
         let comm = commutator(Arc::clone(&interner), x, p);
-        let comm_str = interner.to_string(comm);
+        let comm_str = chronos_core::pretty::to_ascii(&interner, comm);
         assert!(comm_str.contains("x * p - p * x"));
     }
 
@@ -327,7 +327,7 @@ mod tests {
         let h = interner.parse("H").unwrap();
         let t = interner.parse("t").unwrap();
         let u = time_evolution(Arc::clone(&interner), h, t);
-        let u_str = interner.to_string(u);
+        let u_str = chronos_core::pretty::to_ascii(&interner, u);
         assert!(u_str.contains("exp"));
     }
 
@@ -337,6 +337,6 @@ mod tests {
         let h0 = interner.parse("H0").unwrap();
         let v = interner.parse("V").unwrap();
         let e1 = perturbation_energy(Arc::clone(&interner), h0, v, 1).unwrap();
-        assert!(interner.to_string(e1).contains("V"));
+        assert!(chronos_core::pretty::to_ascii(&interner, e1).contains("V"));
     }
 }

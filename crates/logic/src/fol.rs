@@ -25,15 +25,15 @@ pub struct Term {
 
 impl Term {
     pub fn variable(interner: Arc<Interner>, name: &str) -> Self {
-        Self { functor: SymbolId::new(interner.intern(name)), args: vec![] }
+        Self { functor: chronos_core::symbol::intern(name), args: vec![] }
     }
 
     pub fn constant(interner: Arc<Interner>, name: &str) -> Self {
-        Self { functor: SymbolId::new(interner.intern(name)), args: vec![] }
+        Self { functor: chronos_core::symbol::intern(name), args: vec![] }
     }
 
     pub fn function(interner: Arc<Interner>, name: &str, args: Vec<Term>) -> Self {
-        Self { functor: SymbolId::new(interner.intern(name)), args }
+        Self { functor: chronos_core::symbol::intern(name), args }
     }
 
     pub fn is_variable(&self) -> bool {

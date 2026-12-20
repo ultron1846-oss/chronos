@@ -259,7 +259,7 @@ mod tests {
 
         let expr = builder.add(&[builder.int(2), builder.int(3)]);
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(5)],
         );
 
@@ -274,7 +274,7 @@ mod tests {
 
         let expr = builder.mul(&[builder.int(6), builder.int(7)]);
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(42)],
         );
 
@@ -289,7 +289,7 @@ mod tests {
 
         let expr = builder.pow(builder.int(2), builder.int(10));
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(1024)],
         );
 
@@ -304,7 +304,7 @@ mod tests {
 
         let expr = builder.sub(builder.int(10), builder.int(3));
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(7)],
         );
 
@@ -319,7 +319,7 @@ mod tests {
 
         let expr = builder.div(builder.int(20), builder.int(4));
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(5)],
         );
 
@@ -334,7 +334,7 @@ mod tests {
 
         let expr = builder.neg(builder.int(5));
         let goal = builder.fun(
-            SymbolId::new(chronos_core::symbol::intern("=")),
+            chronos_core::symbol::intern("="),
             smallvec::smallvec![expr, builder.int(-5)],
         );
 

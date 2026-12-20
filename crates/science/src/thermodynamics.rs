@@ -210,14 +210,14 @@ pub mod phase_equilibria {
         let t2 = builder.symbol("T2");
         builder.eq(
             builder.ln(builder.div(p2, p1)),
-            builder.neg(builder.div(dh, builder.mul(r, builder.sub(builder.div(builder.integer(1), t2), builder.div(builder.integer(1), t1)))))
+            builder.neg(builder.div(dh, builder.mul(r, builder.sub(builder.div(builder.int(1), t2), builder.div(builder.int(1), t1)))))
         )
     }
 
     /// Gibbs phase rule: F = C - P + 2
     pub fn gibbs_phase_rule(interner: Arc<Interner>, components: ExprId, phases: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
-        builder.add(builder.sub(components, phases), builder.integer(2))
+        builder.add(builder.sub(components, phases), builder.int(2))
     }
 
     /// Chemical potential equality at equilibrium: μ₁ = μ₂ = ...
@@ -246,20 +246,20 @@ pub mod cycles {
     /// Carnot efficiency: η = 1 - Tc/Th
     pub fn carnot_efficiency(interner: Arc<Interner>, tc: ExprId, th: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
-        builder.sub(builder.integer(1), builder.div(tc, th))
+        builder.sub(builder.int(1), builder.div(tc, th))
     }
 
     /// Otto cycle efficiency: η = 1 - 1/r^(γ-1)
     pub fn otto_efficiency(interner: Arc<Interner>, r: ExprId, gamma: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
-        let one = builder.integer(1);
+        let one = builder.int(1);
         builder.sub(one, builder.pow(builder.div(one, r), builder.sub(gamma, one)))
     }
 
     /// Brayton cycle efficiency: η = 1 - 1/r_p^((γ-1)/γ)
     pub fn brayton_efficiency(interner: Arc<Interner>, rp: ExprId, gamma: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
-        let one = builder.integer(1);
+        let one = builder.int(1);
         let exp = builder.div(builder.sub(gamma, one), gamma);
         builder.sub(one, builder.pow(builder.div(one, rp), exp))
     }
@@ -310,7 +310,7 @@ pub mod statistical {
     /// Partition function Z = Σ e^{-βE}
     pub fn partition_function(interner: Arc<Interner>, energies: &[ExprId], beta: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
-        let mut z = builder.integer(0);
+        let mut z = builder.int(0);
         for e in energies {
             z = builder.add(z, builder.exp(builder.neg(builder.mul(beta, *e))));
         }
@@ -334,7 +334,7 @@ pub mod statistical {
     pub fn entropy_from_z(interner: Arc<Interner>, z: ExprId, u: ExprId, t: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
         let k = builder.symbol("k_B");
-        let beta = builder.div(builder.integer(1), builder.mul(k, t));
+        let beta = builder.div(builder.int(1), builder.mul(k, t));
         builder.mul(k, builder.add(builder.ln(z), builder.mul(beta, u)))
     }
 
@@ -342,16 +342,16 @@ pub mod statistical {
     pub fn fermi_dirac(interner: Arc<Interner>, e: ExprId, mu: ExprId, t: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
         let k = builder.symbol("k_B");
-        let beta = builder.div(builder.integer(1), builder.mul(k, t));
-        builder.div(builder.integer(1), builder.add(builder.integer(1), builder.exp(builder.mul(beta, builder.sub(e, mu)))))
+        let beta = builder.div(builder.int(1), builder.mul(k, t));
+        builder.div(builder.int(1), builder.add(builder.int(1), builder.exp(builder.mul(beta, builder.sub(e, mu)))))
     }
 
     /// Bose-Einstein distribution
     pub fn bose_einstein(interner: Arc<Interner>, e: ExprId, mu: ExprId, t: ExprId) -> ExprId {
         let builder = ExprBuilder::new(interner);
         let k = builder.symbol("k_B");
-        let beta = builder.div(builder.integer(1), builder.mul(k, t));
-        builder.div(builder.integer(1), builder.sub(builder.exp(builder.mul(beta, builder.sub(e, mu))), builder.integer(1)))
+        let beta = builder.div(builder.int(1), builder.mul(k, t));
+        builder.div(builder.int(1), builder.sub(builder.exp(builder.mul(beta, builder.sub(e, mu))), builder.int(1)))
     }
 }
 
@@ -364,33 +364,33 @@ mod tests {
     fn test_legendre_transform() {
         let interner = Arc::new(Interner::new());
         let u = interner.parse("U(S,V)").unwrap();
-        let s = SymbolId::new(interner.intern("S"));
+        let s = chronos_core::symbol::intern("S");
         let f = legendre_transform(Arc::clone(&interner), u, s).unwrap();
-        assert!(interner.to_string(f).contains("T"));
+        assert!(chronos_core::pretty::to_ascii(&interner, f).contains("T"));
     }
 
     #[test]
-    def test_potentials() {
+    fn test_potentials() {
         let interner = Arc::new(Interner::new());
         let u = potentials::internal_energy(Arc::clone(&interner));
         let f = potentials::helmholtz(Arc::clone(&interner));
         let h = potentials::enthalpy(Arc::clone(&interner));
         let g = potentials::gibbs(Arc::clone(&interner));
 
-        assert!(interner.to_string(f).contains("T"));
-        assert!(interner.to_string(h).contains("P"));
-        assert!(interner.to_string(g).contains("T"));
+        assert!(chronos_core::pretty::to_ascii(&interner, f).contains("T"));
+        assert!(chronos_core::pretty::to_ascii(&interner, h).contains("P"));
+        assert!(chronos_core::pretty::to_ascii(&interner, g).contains("T"));
     }
 
     #[test]
     fn test_eos() {
         let interner = Arc::new(Interner::new());
         let ideal = EOSModel::IdealGas.equation(Arc::clone(&interner));
-        let ideal_str = interner.to_string(ideal);
+        let ideal_str = chronos_core::pretty::to_ascii(&interner, ideal);
         assert!(ideal_str.contains("R*T/V"));
 
         let vdw = EOSModel::VanDerWaals.equation(Arc::clone(&interner));
-        let vdw_str = interner.to_string(vdw);
+        let vdw_str = chronos_core::pretty::to_ascii(&interner, vdw);
         assert!(vdw_str.contains("a/V^2"));
     }
 
@@ -400,7 +400,7 @@ mod tests {
         let c = interner.parse("C").unwrap();
         let p = interner.parse("P").unwrap();
         let f = phase_equilibria::gibbs_phase_rule(Arc::clone(&interner), c, p);
-        let f_str = interner.to_string(f);
+        let f_str = chronos_core::pretty::to_ascii(&interner, f);
         assert!(f_str.contains("C - P + 2"));
     }
 }

@@ -21,26 +21,26 @@ pub fn compile(program: &Program, target: Target) -> Result<String, SynthesisErr
 
 fn compile_python(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new(); // Would need actual interner
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("def synthesized():\n    return {}", expr_str))
 }
 
 fn compile_javascript(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("function synthesized() {{\n    return {};\n}}", expr_str))
 }
 
 fn compile_typescript(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     let ret_type = program.types.get("ret").map(|t| type_to_ts(t)).unwrap_or("any".to_string());
     Ok(format!("function synthesized(): {} {{\n    return {};\n}}", ret_type, expr_str))
 }
 
 fn compile_rust(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     let ret_type = program.types.get("ret").map(|t| type_to_rust(t)).unwrap_or("i64".to_string());
     Ok(format!("fn synthesized() -> {} {{\n    {}\n}}", ret_type, expr_str))
 }
@@ -48,25 +48,25 @@ fn compile_rust(program: &Program) -> Result<String, SynthesisError> {
 fn compile_wasm(program: &Program) -> Result<String, SynthesisError> {
     // WebAssembly text format
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("(module\n  (func $synthesized (result i64)\n    {}\n  )\n  (export \"synthesized\" (func $synthesized))\n)", expr_str))
 }
 
 fn compile_c(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("int64_t synthesized() {{\n    return {};\n}}", expr_str))
 }
 
 fn compile_lean(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("def synthesized : ℤ := {}", expr_str))
 }
 
 fn compile_coq(program: &Program) -> Result<String, SynthesisError> {
     let interner = chronos_core::Interner::new();
-    let expr_str = interner.to_string(program.ast);
+    let expr_str = chronos_core::pretty::to_ascii(&interner, program.ast);
     Ok(format!("Definition synthesized : Z := {}.", expr_str))
 }
 

@@ -5,7 +5,7 @@ use super::linarith::extract_vars_from_exprs;
 use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 #[cfg(feature = "simplify")]
 use chronos_simplify::{Simplifier, SimplifyConfig};
-use chronos_polynomial::{expr_to_poly, groebner_basis, TermOrder};
+use chronos_polynomial::{expr_to_poly, groebner_basis, Coeff, Polynomial, TermOrder};
 use egg::{EGraph, Runner, Extractor};
 use std::sync::Arc;
 
@@ -76,40 +76,28 @@ impl FieldNormalizer {
     }
 }
 
-/// Combined ring/field tactic for use in proof scripts
-#[cfg(feature = "simplify")]
+/// Ring tactic: prove an equality goal by polynomial identity.
+///
+/// The decision procedure is polynomial normalization (`expr_to_poly`:
+/// both sides must have the same sparse normal form). `Proof::Simp` is
+/// the kernel's trusted-oracle proof for that computation. Works with
+/// or without the `simplify` feature.
 pub fn ring_tactic(
     interner: &mut Interner,
     goal: ExprId,
 ) -> Result<Proof, String> {
-    // Check if goal is an equality
-    let e = interner.get(goal);
+    let e = interner.get(goal).clone();
     match e {
-        Expr::Fun(sym, args) if args.len() == 2 => {
-            let fname = chronos_core::symbol::symbol_str(*sym);
-            if fname == "=" {
-                let a = args[0];
-                let b = args[1];
-                let mut normalizer = RingNormalizer::new(Arc::new(interner.clone()));
-                match normalizer.are_equal(a, b) {
-                    Ok(true) => Ok(Proof::Simp(goal)),
-                    Ok(false) => Err("ring: expressions not equal".to_string()),
-                    Err(e) => Err(e),
-                }
-            } else {
-                Err("ring tactic: goal must be an equality".to_string())
+        Expr::Fun(sym, args) if args.len() == 2 && chronos_core::symbol::symbol_str(sym) == "=" => {
+            let (a, b) = (args[0], args[1]);
+            match poly_eq(interner, a, b) {
+                Ok(true) => Ok(Proof::Simp(goal)),
+                Ok(false) => Err("ring: expressions not equal".to_string()),
+                Err(e) => Err(e),
             }
         }
         _ => Err("ring tactic: goal must be an equality".to_string()),
     }
-}
-
-#[cfg(not(feature = "simplify"))]
-pub fn ring_tactic(
-    _interner: &mut Interner,
-    _goal: ExprId,
-) -> Result<Proof, String> {
-    Err("ring tactic requires 'simplify' feature".to_string())
 }
 
 /// Combined ring/field tactic for use in proof scripts
@@ -141,10 +129,12 @@ pub fn field_tactic(
 
 #[cfg(not(feature = "simplify"))]
 pub fn field_tactic(
-    _interner: &mut Interner,
-    _goal: ExprId,
+    interner: &mut Interner,
+    goal: ExprId,
 ) -> Result<Proof, String> {
-    Err("field tactic requires 'simplify' feature".to_string())
+    // Without the simplifier we can still close polynomial identities
+    // (including division by nonzero constants) via expr_to_poly.
+    ring_tactic(interner, goal)
 }
 
 /// Polynomial equality via e-graph
@@ -161,6 +151,33 @@ pub fn poly_eq(
 
     match (poly_a, poly_b) {
         (Some(pa), Some(pb)) => {
+            // Coeff arithmetic has no Float x Int arm, so when either side
+            // uses Float coefficients, convert both sides to Float first.
+            fn floatify(p: &Polynomial) -> Option<Polynomial> {
+                use num_traits::ToPrimitive;
+                let mut out = Polynomial::new(p.variables.clone());
+                for (m, c) in &p.terms {
+                    let fc = match c {
+                        Coeff::Float(f) => Coeff::Float(*f),
+                        Coeff::Int(i) => Coeff::Float(i.to_f64()?),
+                        Coeff::Rat(r) => Coeff::Float(r.to_f64()?),
+                        Coeff::Expr(e) => Coeff::Expr(*e),
+                    };
+                    out.terms.insert(m.clone(), fc);
+                }
+                Some(out)
+            }
+            let has_float = |p: &Polynomial| {
+                p.terms.values().any(|c| matches!(c, Coeff::Float(_)))
+            };
+            let (pa, pb) = if has_float(&pa) || has_float(&pb) {
+                match (floatify(&pa), floatify(&pb)) {
+                    (Some(a), Some(b)) => (a, b),
+                    _ => return Err("Could not convert to polynomial".to_string()),
+                }
+            } else {
+                (pa, pb)
+            };
             // Subtract and check if zero
             let mut diff = pa;
             // diff -= pb

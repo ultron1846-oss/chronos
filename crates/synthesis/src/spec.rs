@@ -9,10 +9,10 @@ use crate::{Spec, Example, TypeSig, Type, Value};
 /// Convert between specification formats
 pub fn examples_to_logical(interner: Arc<Interner>, examples: &[Example]) -> ExprId {
     let builder = ExprBuilder::new(Arc::clone(&interner));
-    let mut formula = builder.integer(1); // true
+    let mut formula = builder.int(1); // true
 
     for ex in examples {
-        let mut ex_formula = builder.integer(1);
+        let mut ex_formula = builder.int(1);
         for (i, input) in ex.inputs.iter().enumerate() {
             let input_expr = value_to_expr(Arc::clone(&interner), input);
             let var = builder.symbol(&format!("x{}", i));
@@ -112,7 +112,7 @@ fn value_to_expr(interner: Arc<Interner>, value: &Value) -> ExprId {
         Value::Real(f) => interner.parse(&f.to_string()).unwrap(),
         Value::String(s) => interner.parse(&format!("\"{}\"", s)).unwrap(),
         Value::List(vs) => {
-            let elems: Vec<String> = vs.iter().map(|v| interner.to_string(value_to_expr(Arc::clone(&interner), v))).collect();
+            let elems: Vec<String> = vs.iter().map(|v| chronos_core::pretty::to_ascii(&interner, value_to_expr(Arc::clone(&interner), v))).collect();
             interner.parse(&format!("[{}]", elems.join(","))).unwrap()
         }
     }
@@ -154,7 +154,7 @@ mod tests {
             Example { inputs: vec![Value::Int(2), Value::Int(3)], output: Value::Int(5) },
         ];
         let formula = examples_to_logical(Arc::clone(&interner), &examples);
-        assert!(interner.to_string(formula).contains("x0"));
+        assert!(chronos_core::pretty::to_ascii(&interner, formula).contains("x0"));
     }
 
     #[test]

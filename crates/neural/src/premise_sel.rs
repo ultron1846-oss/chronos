@@ -76,12 +76,12 @@ impl PremiseSelector {
     }
 
     fn select_heuristic(&self, goal: ExprId, candidates: &[ExprId], k: usize) -> Result<Vec<ExprId>, PremiseSelError> {
-        let goal_str = self.interner.to_string(goal);
+        let goal_str = chronos_core::pretty::to_ascii(&self.interner, goal);
         let goal_symbols: HashSet<SymbolId> = self.extract_symbols(goal);
 
         let mut scored = Vec::new();
         for cand in candidates {
-            let cand_str = self.interner.to_string(*cand);
+            let cand_str = chronos_core::pretty::to_ascii(&self.interner, *cand);
             let cand_symbols: HashSet<SymbolId> = self.extract_symbols(*cand);
 
             // Symbol overlap score
@@ -219,8 +219,8 @@ pub mod relevance {
     use super::*;
 
     pub fn compute_relevance(goal: ExprId, premise: ExprId, interner: Arc<Interner>) -> f32 {
-        let goal_str = interner.to_string(goal);
-        let prem_str = interner.to_string(premise);
+        let goal_str = chronos_core::pretty::to_ascii(&interner, goal);
+        let prem_str = chronos_core::pretty::to_ascii(&interner, premise);
 
         // Multiple similarity measures
         let sym_overlap = symbol_overlap(&goal_str, &prem_str);

@@ -228,7 +228,7 @@ fn bench_regression_proof(c: &mut Criterion) {
         let mut interner = Interner::new();
         let kernel = Kernel::new(Arc::new(interner.clone()));
         let mut interp = TacticInterpreter::new(kernel.clone());
-        let mut builder = ProofBuilder::new(interp.kernel.clone());
+        let mut builder = ProofBuilder::new(interp.kernel().clone());
 
         if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, problem) {
             builder.goal(goal);

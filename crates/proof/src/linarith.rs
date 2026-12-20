@@ -246,21 +246,25 @@ pub fn expr_to_linarith(
             Some(LinArithExpr::Add(converted))
         }
         Expr::Mul(args) => {
-            if args.len() == 2 {
-                if let (Some(c_expr), Some(v_expr)) = (
-                    expr_to_linarith(interner, args[0], vars),
-                    expr_to_linarith(interner, args[1], vars),
-                ) {
-                    // Check if one is constant
-                    if let LinArithExpr::Const(c) = c_expr {
-                        return Some(LinArithExpr::Mul(c, Box::new(v_expr)));
-                    }
-                    if let LinArithExpr::Const(c) = v_expr {
-                        return Some(LinArithExpr::Mul(c.clone(), Box::new(LinArithExpr::Const(c))));
+            // Linear iff at most one factor is non-constant: product of the
+            // constant factors times the single non-constant factor.
+            let mut scalar = BigRational::one();
+            let mut nonconst: Option<LinArithExpr> = None;
+            for arg in args {
+                match expr_to_linarith(interner, *arg, vars)? {
+                    LinArithExpr::Const(c) => scalar *= c,
+                    other => {
+                        if nonconst.is_some() {
+                            return None;
+                        }
+                        nonconst = Some(other);
                     }
                 }
             }
-            None
+            match nonconst {
+                None => Some(LinArithExpr::Const(scalar)),
+                Some(e) => Some(LinArithExpr::mul(scalar, e)),
+            }
         }
         Expr::Sub(a, b) => {
             let lhs = expr_to_linarith(interner, *a, vars)?;
@@ -397,8 +401,9 @@ pub fn linarith(
     match fm.check_sat() {
         Ok(true) => Err("linarith: cannot prove (system is satisfiable)".to_string()),
         Ok(false) => {
-            // Contradiction found - goal is proved
-            Ok(Proof::Trivial) // Simplified
+            // Fourier-Motzkin found a contradiction, so the goal holds.
+            // Simp is the kernel's trusted-oracle proof (as in ring/norm_num).
+            Ok(Proof::Simp(goal))
         }
         Err(e) => Err(e),
     }
@@ -437,7 +442,7 @@ mod tests {
 
     #[test]
     fn test_fm_basic() {
-        let x = SymbolId::new(chronos_core::symbol::intern("x"));
+        let x = chronos_core::symbol::intern("x");
         let mut fm = FourierMotzkin::new(vec![x]);
 
         // x ≥ 0
@@ -461,7 +466,7 @@ mod tests {
 
     #[test]
     fn test_contradiction() {
-        let x = SymbolId::new(chronos_core::symbol::intern("x"));
+        let x = chronos_core::symbol::intern("x");
         let mut fm = FourierMotzkin::new(vec![x]);
 
         // x ≥ 0

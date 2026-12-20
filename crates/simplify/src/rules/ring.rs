@@ -5,27 +5,27 @@ use chronos_core::{Expr, ExprId, SymbolId};
 
 /// Get the symbol ID for addition
 fn add_sym() -> SymbolId {
-    SymbolId::new(chronos_core::symbol::intern("+"))
+    chronos_core::symbol::intern("+")
 }
 
 /// Get the symbol ID for multiplication
 fn mul_sym() -> SymbolId {
-    SymbolId::new(chronos_core::symbol::intern("*"))
+    chronos_core::symbol::intern("*")
 }
 
 /// Get the symbol ID for negation
 fn neg_sym() -> SymbolId {
-    SymbolId::new(chronos_core::symbol::intern("-"))
+    chronos_core::symbol::intern("-")
 }
 
 /// Get the symbol ID for zero
 fn zero_sym() -> SymbolId {
-    SymbolId::new(chronos_core::symbol::intern("0"))
+    chronos_core::symbol::intern("0")
 }
 
 /// Get the symbol ID for one
 fn one_sym() -> SymbolId {
-    SymbolId::new(chronos_core::symbol::intern("1"))
+    chronos_core::symbol::intern("1")
 }
 
 /// Ring theory rewrite rules for e-graph

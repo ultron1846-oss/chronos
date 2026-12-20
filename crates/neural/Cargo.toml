@@ -25,6 +25,11 @@ async-trait = { version = "0.1", optional = true }
 default = []
 wasm = ["getrandom", "serde_json", "regex", "async-trait"]
 onnx = ["ort"]
+# Small local LLM commander (native ONNX generation; see src/commander.rs)
+commander = ["onnx", "tokenizers"]
 fable = ["reqwest", "serde_json", "chronos-core/fable"]
 local_ai = ["onnxruntime", "tokenizers", "chronos-core/fable", "async-trait", "getrandom", "serde_json"]
 proof = ["chronos-proof"]
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -166,13 +166,13 @@ impl GuidedSearch {
 
     fn is_solved(&self, state: &ExprId) -> bool {
         // Check if goal is solved (e.g., reduced to true)
-        let state_str = self.interner.to_string(*state);
+        let state_str = chronos_core::pretty::to_ascii(&self.interner, *state);
         state_str == "true" || state_str == "True"
     }
 
     fn heuristic(&self, state: &ExprId) -> f32 {
         // Heuristic: simpler expressions are closer to solved
-        let state_str = self.interner.to_string(*state);
+        let state_str = chronos_core::pretty::to_ascii(&self.interner, *state);
         let complexity = state_str.len() as f32;
         1.0 / (1.0 + complexity / 100.0)
     }
@@ -352,7 +352,7 @@ pub mod mcts {
         }
 
         fn is_terminal_state(&self, state: &ExprId) -> bool {
-            let state_str = self.interner.to_string(*state);
+            let state_str = chronos_core::pretty::to_ascii(&self.interner, *state);
             state_str == "true" || state_str == "True"
         }
     }
@@ -402,7 +402,7 @@ pub mod astar {
                 interner: Arc::clone(&interner),
                 tactic_predictor: crate::tactic_pred::TacticPredictor::new(Arc::clone(&interner))?,
                 heuristic_fn: Box::new(|state| {
-                    let s = interner.to_string(*state);
+                    let s = chronos_core::pretty::to_ascii(&interner, *state);
                     1.0 / (1.0 + s.len() as f32 / 100.0)
                 }),
             })
@@ -427,7 +427,7 @@ pub mod astar {
 
                 if node.g > max_cost { continue; }
 
-                let state_key = self.interner.to_string(node.state);
+                let state_key = chronos_core::pretty::to_ascii(&self.interner, node.state);
                 if closed.contains(&state_key) { continue; }
                 closed.insert(state_key);
 
@@ -462,7 +462,7 @@ pub mod astar {
         }
 
         fn is_goal(&self, state: &ExprId) -> bool {
-            let s = self.interner.to_string(*state);
+            let s = chronos_core::pretty::to_ascii(&self.interner, *state);
             s == "true" || s == "True"
         }
 

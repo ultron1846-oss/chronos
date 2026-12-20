@@ -280,12 +280,12 @@ mod tests {
     #[test]
     fn test_smtlib_generation() {
         let interner = chronos_core::Interner::new();
-        let x = chronos_core::SymbolId::new(chronos_core::symbol::intern("x"));
+        let x = chronos_core::symbol::intern("x");
 
         let constraints = vec![
             SmtConstraint::DeclareConst(x, Sort::Real),
             SmtConstraint::Assert(interner.intern(chronos_core::Expr::Fun(
-                chronos_core::SymbolId::new(chronos_core::symbol::intern(">")),
+                chronos_core::symbol::intern(">"),
                 smallvec::smallvec![
                     interner.intern(chronos_core::Expr::Var(x)),
                     interner.intern(chronos_core::Expr::Int(num_bigint::BigInt::zero())),

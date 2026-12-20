@@ -372,7 +372,7 @@ mod tests {
     fn test_k_satisfiable() {
         let interner = Arc::new(Interner::new());
         let reasoner = ModalReasoner::new(Arc::clone(&interner));
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         let formula = ModalFormula::Diamond(Box::new(ModalFormula::Atomic(p)));
         let result = reasoner.check_satisfiable(formula, ModalSystem::K).unwrap();
         assert!(result);
@@ -382,7 +382,7 @@ mod tests {
     fn test_t_reflexive() {
         let interner = Arc::new(Interner::new());
         let reasoner = ModalReasoner::new(Arc::clone(&interner));
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         // □p → p is valid in T
         let formula = ModalFormula::Implies(
             Box::new(ModalFormula::Box(Box::new(ModalFormula::Atomic(p)))),
@@ -398,7 +398,7 @@ mod tests {
     fn test_s4_transitive() {
         let interner = Arc::new(Interner::new());
         let reasoner = ModalReasoner::new(Arc::clone(&interner));
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         // □p → □□p is valid in S4
         let formula = ModalFormula::Implies(
             Box::new(ModalFormula::Box(Box::new(ModalFormula::Atomic(p)))),
@@ -413,7 +413,7 @@ mod tests {
     fn test_model_extraction() {
         let interner = Arc::new(Interner::new());
         let reasoner = ModalReasoner::new(Arc::clone(&interner));
-        let p = SymbolId::new(interner.intern("p"));
+        let p = chronos_core::symbol::intern("p");
         let formula = ModalFormula::Diamond(Box::new(ModalFormula::Atomic(p)));
         let model = reasoner.generate_model(formula, ModalSystem::K).unwrap();
         assert!(!model.worlds.is_empty());

@@ -24,7 +24,7 @@ use chronos_core::{ExprId, Interner};
 ///
 /// Re-checks a kernel proof without trusting the kernel. If this passes,
 /// the proof is valid even if the kernel had a bug (De Bruijn criterion).
-pub fn verify_proof(interner: &Interner, proof: &crate::kernel::Proof) -> Result<crate::kernel::Theorem, CheckerError> {
+pub fn verify_proof(interner: &mut Interner, proof: &chronos_proof::Proof) -> Result<chronos_proof::Theorem, CheckerError> {
     let checker = ProofChecker::new();
     checker.check(interner, proof)
 }
@@ -61,10 +61,10 @@ mod tests {
 
     #[test]
     fn test_verify_proof() {
-        let interner = Interner::new();
-        let proof = crate::kernel::Proof::Trivial;
+        let mut interner = Interner::new();
+        let proof = chronos_proof::Proof::Trivial;
 
-        let result = verify_proof(&interner, &proof);
+        let result = verify_proof(&mut interner, &proof);
         assert!(result.is_ok());
     }
 }

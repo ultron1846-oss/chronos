@@ -92,7 +92,7 @@ fn bench_tactic_linarith(c: &mut Criterion) {
             let mut interner = Interner::new();
             let kernel = Kernel::new(Arc::new(interner.clone()));
             let mut interp = TacticInterpreter::new(kernel);
-            let mut builder = ProofBuilder::new(interp.kernel);
+            let mut builder = ProofBuilder::new(interp.kernel().clone());
 
             if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, &problem.problem) {
                 builder.goal(goal);
@@ -122,7 +122,7 @@ fn bench_tactic_ring(c: &mut Criterion) {
             let mut interner = Interner::new();
             let kernel = Kernel::new(Arc::new(interner.clone()));
             let mut interp = TacticInterpreter::new(kernel);
-            let mut builder = ProofBuilder::new(interp.kernel);
+            let mut builder = ProofBuilder::new(interp.kernel().clone());
 
             if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, &problem.problem) {
                 builder.goal(goal);
@@ -154,7 +154,7 @@ fn bench_tactic_field(c: &mut Criterion) {
         let mut interner = Interner::new();
         let kernel = Kernel::new(Arc::new(interner.clone()));
         let mut interp = TacticInterpreter::new(kernel);
-        let mut builder = ProofBuilder::new(interp.kernel);
+        let mut builder = ProofBuilder::new(interp.kernel().clone());
 
         if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, problem) {
             builder.goal(goal);
@@ -187,7 +187,7 @@ fn bench_tactic_norm_num(c: &mut Criterion) {
         let mut interner = Interner::new();
         let kernel = Kernel::new(Arc::new(interner.clone()));
         let mut interp = TacticInterpreter::new(kernel);
-        let mut builder = ProofBuilder::new(interp.kernel);
+        let mut builder = ProofBuilder::new(interp.kernel().clone());
 
         if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, problem) {
             builder.goal(goal);
@@ -217,7 +217,7 @@ fn bench_tactic_induction(c: &mut Criterion) {
         let mut interner = Interner::new();
         let kernel = Kernel::new(Arc::new(interner.clone()));
         let mut interp = TacticInterpreter::new(kernel);
-        let mut builder = ProofBuilder::new(interp.kernel);
+        let mut builder = ProofBuilder::new(interp.kernel().clone());
 
         if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, problem) {
             builder.goal(goal);
@@ -246,7 +246,7 @@ fn bench_proof_checking(c: &mut Criterion) {
             let mut interner = Interner::new();
             let kernel = Kernel::new(Arc::new(interner.clone()));
             let mut interp = TacticInterpreter::new(kernel);
-            let mut builder = ProofBuilder::new(interp.kernel);
+            let mut builder = ProofBuilder::new(interp.kernel().clone());
 
             if let Ok(goal) = parse_auto(&mut builder.state.hypotheses, &problem.problem) {
                 builder.goal(goal);

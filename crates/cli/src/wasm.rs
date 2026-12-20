@@ -757,10 +757,6 @@ pub fn integrate_expression(input: &str, variable: String, lower: Option<String>
     engine.integrate(parse_result.expr_id.unwrap(), variable, lower, upper)
 }
 
-#[cfg(feature = "calculus")]
-/// Quick series
-#[wasm_bindgen]
-
 /// Natural language processing via multi-AI router - returns JSON string
 #[wasm_bindgen]
 pub fn route_natural_language(input: &str) -> String {

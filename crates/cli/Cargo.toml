@@ -41,6 +41,9 @@ web-sys = { workspace = true }
 js-sys = { workspace = true }
 console_error_panic_hook = { workspace = true }
 smallvec = { workspace = true }
+num-bigint = { workspace = true }
+num-rational = { workspace = true }
+num-traits = { workspace = true }
 
 # Native-only dependencies (for Tauri sidecar)
 axum = { version = "0.7", optional = true }
@@ -51,8 +54,15 @@ tracing-subscriber = { workspace = true }
 tauri = { version = "2", optional = true }
 
 [features]
-default = ["cli"]
+default = ["cli", "english"]
 cli = []
+# Plain-English question answering (REPL + `chronos ask`): bundles the
+# calculus, proof, and simplifier engines the English layer delegates to.
+english = ["calculus", "proof", "simplify"]
+# Optional small-LLM commander (SmolLM2-135M ONNX): `chronos ask --ai "..."`
+# or REPL `:ai ...`. Off by default; enabling it needs a native ONNX
+# Runtime build (clang etc.), same constraint as `neural`/`local_ai`.
+ai = ["chronos-neural/commander"]
 
 # WASM feature groups for code splitting
 wasm_core = ["chronos-core/wasm", "chronos-parser/wasm", "chronos-polynomial/wasm"]

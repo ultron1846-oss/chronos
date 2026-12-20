@@ -97,7 +97,7 @@ fn test_groebner_basis() {
 #[test]
 fn test_proof_kernel() {
     let interner = Interner::new();
-    let kernel = Kernel::new(interner);
+    let mut kernel = Kernel::new(interner);
 
     // Trivial proof
     let proof = Proof::Trivial;
@@ -111,9 +111,10 @@ fn test_proof_builder() {
     let kernel = Kernel::new(interner);
     let mut interp = TacticInterpreter::new(kernel);
 
-    let mut builder = ProofBuilder::new(interp.kernel);
+    let mut builder = ProofBuilder::new(interp.kernel().clone());
     let x = intern("x");
-    let goal = parse_auto(&mut builder.state.hypotheses, "x = x").unwrap();
+    let _ = x;
+    let goal = parse_auto(&mut builder.state_mut().interner, "x = x").unwrap();
     builder.goal(goal);
 
     let result = builder.tactic("trivial", vec![]);
@@ -135,11 +136,11 @@ fn test_tactic_script_parsing() {
 
 #[test]
 fn test_proof_checker() {
-    let interner = Interner::new();
+    let mut interner = Interner::new();
     let checker = ProofChecker::new();
     let proof = Proof::Trivial;
 
-    let result = checker.check(&interner, &proof);
+    let result = checker.check(&mut interner, &proof);
     assert!(result.is_ok());
 }
 

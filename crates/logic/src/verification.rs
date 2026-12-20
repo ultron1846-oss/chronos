@@ -143,7 +143,7 @@ impl Verifier {
 
         // Inductive step: assume property holds for k steps, prove for k+1
         let builder = ExprBuilder::new(Arc::clone(&self.interner));
-        let mut hypothesis = builder.integer(1); // true
+        let mut hypothesis = builder.int(1); // true
 
         // Add property for steps 0..k
         for i in 0..=k {
@@ -338,8 +338,8 @@ mod tests {
         let mut verifier = Verifier::new(Arc::clone(&interner));
 
         // Simple system: x' = x + 1, init x=0, property x < 10
-        let x = SymbolId::new(interner.intern("x"));
-        let xp = SymbolId::new(interner.intern("x'"));
+        let x = chronos_core::symbol::intern("x");
+        let xp = chronos_core::symbol::intern("x'");
         let init = interner.parse("x = 0").unwrap();
         let trans = interner.parse("x' = x + 1").unwrap();
         let prop = interner.parse("x < 10").unwrap();
@@ -364,8 +364,8 @@ mod tests {
         let interner = Arc::new(Interner::new());
         let mut verifier = Verifier::new(Arc::clone(&interner));
 
-        let x = SymbolId::new(interner.intern("x"));
-        let xp = SymbolId::new(interner.intern("x'"));
+        let x = chronos_core::symbol::intern("x");
+        let xp = chronos_core::symbol::intern("x'");
         let init = interner.parse("x = 0").unwrap();
         let trans = interner.parse("x' = x + 1").unwrap();
         let prop = interner.parse("x >= 0").unwrap();

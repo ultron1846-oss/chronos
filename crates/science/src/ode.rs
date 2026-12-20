@@ -144,7 +144,7 @@ fn is_homogeneous(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId
 
 fn solve_separable(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // ∫ dy/g(y) = ∫ f(t) dt
-    let c1 = SymbolId::new(interner.intern("C1"));
+    let c1 = chronos_core::symbol::intern("C1");
     let general = builder.symbol("y"); // Placeholder
     Ok(ODESolution {
         general,
@@ -157,7 +157,7 @@ fn solve_separable(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) ->
 fn solve_linear_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // dy/dt + P(t)y = Q(t)
     // μ = exp(∫ P dt), y = 1/μ ∫ μQ dt
-    let c1 = SymbolId::new(interner.intern("C1"));
+    let c1 = chronos_core::symbol::intern("C1");
     let general = builder.symbol("y");
     Ok(ODESolution {
         general,
@@ -168,7 +168,7 @@ fn solve_linear_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode:
 }
 
 fn solve_exact(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
+    let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -178,7 +178,7 @@ fn solve_exact(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Res
 }
 
 fn solve_bernoulli(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
+    let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -188,7 +188,7 @@ fn solve_bernoulli(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) ->
 }
 
 fn solve_homogeneous(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
+    let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -239,8 +239,8 @@ fn is_linear_second_order(interner: Arc<Interner>, ode: &ODE) -> bool {
 }
 
 fn solve_constant_coefficient(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
-    let c2 = SymbolId::new(interner.intern("C2"));
+    let c1 = chronos_core::symbol::intern("C1");
+    let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -250,8 +250,8 @@ fn solve_constant_coefficient(interner: Arc<Interner>, builder: &ExprBuilder, od
 }
 
 fn solve_cauchy_euler(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
-    let c2 = SymbolId::new(interner.intern("C2"));
+    let c1 = chronos_core::symbol::intern("C1");
+    let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -261,8 +261,8 @@ fn solve_cauchy_euler(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE)
 }
 
 fn solve_variation_of_parameters(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let c1 = SymbolId::new(interner.intern("C1"));
-    let c2 = SymbolId::new(interner.intern("C2"));
+    let c1 = chronos_core::symbol::intern("C1");
+    let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
         general: builder.symbol("y"),
         particular: None,
@@ -320,30 +320,30 @@ pub mod special {
 
     /// Bessel functions
     pub fn bessel_j(interner: Arc<Interner>, nu: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("J_{}({})", interner.to_string(nu), interner.to_string(x))).unwrap()
+        interner.parse(&format!("J_{}({})", chronos_core::pretty::to_ascii(&interner, nu), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 
     pub fn bessel_y(interner: Arc<Interner>, nu: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("Y_{}({})", interner.to_string(nu), interner.to_string(x))).unwrap()
+        interner.parse(&format!("Y_{}({})", chronos_core::pretty::to_ascii(&interner, nu), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 
     /// Legendre polynomials
     pub fn legendre_p(interner: Arc<Interner>, n: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("P_{}({})", interner.to_string(n), interner.to_string(x))).unwrap()
+        interner.parse(&format!("P_{}({})", chronos_core::pretty::to_ascii(&interner, n), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 
     /// Hermite polynomials
     pub fn hermite_h(interner: Arc<Interner>, n: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("H_{}({})", interner.to_string(n), interner.to_string(x))).unwrap()
+        interner.parse(&format!("H_{}({})", chronos_core::pretty::to_ascii(&interner, n), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 
     /// Airy functions
     pub fn airy_ai(interner: Arc<Interner>, x: ExprId) -> ExprId {
-        interner.parse(&format!("Ai({})", interner.to_string(x))).unwrap()
+        interner.parse(&format!("Ai({})", chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 
     pub fn airy_bi(interner: Arc<Interner>, x: ExprId) -> ExprId {
-        interner.parse(&format!("Bi({})", interner.to_string(x))).unwrap()
+        interner.parse(&format!("Bi({})", chronos_core::pretty::to_ascii(&interner, x))).unwrap()
     }
 }
 
@@ -355,8 +355,8 @@ mod tests {
     #[test]
     fn test_ode_creation() {
         let interner = Arc::new(Interner::new());
-        let y = SymbolId::new(interner.intern("y"));
-        let t = SymbolId::new(interner.intern("t"));
+        let y = chronos_core::symbol::intern("y");
+        let t = chronos_core::symbol::intern("t");
         let rhs = interner.parse("t*y").unwrap();
 
         let ode = ODE::first_order(Arc::clone(&interner), y, t, rhs);
@@ -366,8 +366,8 @@ mod tests {
     #[test]
     fn test_numeric_solve() {
         let interner = Arc::new(Interner::new());
-        let y = SymbolId::new(interner.intern("y"));
-        let t = SymbolId::new(interner.intern("t"));
+        let y = chronos_core::symbol::intern("y");
+        let t = chronos_core::symbol::intern("t");
         let rhs = interner.parse("-y").unwrap(); // y' = -y
 
         let ode = ODE::first_order(Arc::clone(&interner), y, t, rhs);

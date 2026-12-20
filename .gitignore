@@ -8,3 +8,6 @@ node_modules/
 *.log
 .vscode/
 .idea/
+
+# Downloaded local AI model weights (scripts/download-ai-model.sh)
+models/

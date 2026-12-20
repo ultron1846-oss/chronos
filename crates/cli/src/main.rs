@@ -23,6 +23,9 @@ use std::sync::Arc;
 
 #[cfg(feature = "native_server")]
 mod native_server;
+
+mod english;
+mod ai_command;
 #[cfg(feature = "native_server")]
 use native_server::run_server;
 
@@ -143,6 +146,18 @@ enum Commands {
 
         #[arg(short, long)]
         goal: String,
+    },
+
+    /// Ask a question in plain English
+    Ask {
+        /// The question, e.g. "What is the derivative of x^3?"
+        #[arg(short, long)]
+        question: String,
+
+        /// Route through the small local AI commander first (needs
+        /// --features ai and a downloaded model; falls back gracefully)
+        #[arg(long)]
+        ai: bool,
     },
 
     /// Verify a proof
@@ -291,6 +306,26 @@ fn main() -> anyhow::Result<()> {
             let proof = builder.done().map_err(|e| anyhow::anyhow!(e))?;
             println!("Proof completed: {:?}", proof);
         }
+        Commands::Ask { question, ai } => {
+            let mut interner = Interner::new();
+            if ai {
+                match ai_command::answer_with_ai(&mut interner, &question) {
+                    Ok(answer) => println!("{}", answer),
+                    Err(reason) => {
+                        eprintln!("Local AI unavailable: {}. Falling back to built-in English.", reason);
+                        match english::answer_question(&mut interner, &question) {
+                            Some(answer) => println!("{}", answer),
+                            None => println!("{}", english::fallback_answer()),
+                        }
+                    }
+                }
+            } else {
+                match english::answer_question(&mut interner, &question) {
+                    Some(answer) => println!("{}", answer),
+                    None => println!("{}", english::fallback_answer()),
+                }
+            }
+        }
         #[cfg(feature = "verify")]
         Commands::Verify { proof_file } => {
             println!("Verifying proof from {}", proof_file);
@@ -334,7 +369,8 @@ fn run_repl() -> anyhow::Result<()> {
     use std::io::{self, Write};
 
     let mut interner = Interner::new();
-    println!("Chronos REPL (type :quit to exit)");
+    let mut ai_model: Option<Box<dyn ai_command::CommandModel>> = None;
+    println!("Chronos REPL — ask questions in plain English, or type a math expression. Type :help for examples, :ai <request> to route via the optional local AI, :quit to exit.");
 
     loop {
         print!("chronos> ");
@@ -348,7 +384,51 @@ fn run_repl() -> anyhow::Result<()> {
             break;
         }
 
+        if input == ":help" {
+            println!("{}", english::HELP_TEXT);
+            continue;
+        }
+
+        // Optional local-AI route: the small model emits a JSON command,
+        // Chronos validates and executes it; any failure falls back to
+        // the built-in English layer.
+        if input == ":ai" || input.starts_with(":ai ") {
+            let rest = input[3..].trim();
+            if rest.is_empty() {
+                println!("  Usage: :ai <request, e.g. :ai differentiate x^3>");
+                continue;
+            }
+            if ai_model.is_none() {
+                match ai_command::load_commander() {
+                    Ok(model) => ai_model = Some(model),
+                    Err(reason) => {
+                        println!("  Local AI unavailable: {}", reason);
+                        continue;
+                    }
+                }
+            }
+            let model = ai_model.as_deref_mut().expect("commander just loaded");
+            match ai_command::answer_with_model(&mut interner, model, rest) {
+                Ok(answer) => println!("  {}", answer.replace("\n", "\n  ")),
+                Err(reason) => {
+                    println!("  Local AI: {}", reason);
+                    match english::answer_question(&mut interner, rest) {
+                        Some(answer) => println!("  {}", answer),
+                        None => println!("  {}", english::fallback_answer()),
+                    }
+                }
+            }
+            continue;
+        }
+
         if input.is_empty() {
+            continue;
+        }
+
+        // Plain-English questions are answered by the English layer;
+        // anything else keeps the original math-expression behaviour.
+        if let Some(answer) = english::answer_question(&mut interner, input) {
+            println!("  {}", answer);
             continue;
         }
 

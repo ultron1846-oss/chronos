@@ -167,7 +167,7 @@ impl TypeDirectedSynthesizer {
         for (var, ty) in &self.context.vars {
             if self.types_match(ty, target) {
                 results.push(TypedExpr {
-                    expr: self.interner.parse(&format!("{}", self.interner.resolve(*var))).unwrap(),
+                    expr: self.interner.parse(&format!("{}", chronos_core::symbol::symbol_str(*var))).unwrap(),
                     ty: ty.clone(),
                 });
             }
@@ -204,7 +204,7 @@ impl TypeDirectedSynthesizer {
                 // Combine arguments
                 for combo in cartesian_product(&arg_programs) {
                     let builder = ExprBuilder::new(Arc::clone(&self.interner));
-                    let mut app = builder.symbol(&self.interner.resolve(*fname));
+                    let mut app = builder.symbol(&chronos_core::symbol::symbol_str(*fname));
                     for arg in combo {
                         app = builder.apply(app, arg.expr);
                     }
@@ -371,7 +371,7 @@ mod tests {
         let mut synth = TypeDirectedSynthesizer::new(Arc::clone(&interner));
 
         // Add some functions
-        let add = SymbolId::new(interner.intern("+"));
+        let add = chronos_core::symbol::intern("+");
         synth.context.add_function(add, vec![Type::Int, Type::Int], Type::Int);
 
         let ts = super::TypeSig {

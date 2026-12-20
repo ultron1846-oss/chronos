@@ -120,9 +120,9 @@ impl TacticInterpreter {
     }
 
     fn create_state(&self) -> TacticState {
-        // Create a new interner for the tactic state
-        // (Kernel's interner is in an Arc and can't be easily extracted)
-        let interner = Interner::new();
+        // Start from the kernel's interner snapshot so that ExprIds created
+        // by tactics and ExprIds the kernel checks live in one namespace.
+        let interner = (*self.kernel.interner()).clone();
         TacticState {
             goals: Vec::new(),
             hypotheses: IndexMap::new(),
@@ -161,6 +161,11 @@ impl TacticInterpreter {
         self.tactics.insert(tactic.name().to_string(), tactic);
     }
 
+    /// Returns true if a tactic with this name is registered.
+    pub fn has_tactic(&self, name: &str) -> bool {
+        self.tactics.contains_key(name)
+    }
+
     pub fn run(&mut self, state: &mut TacticState, tactic_name: &str, args: Vec<ExprId>) -> TacticResult {
         if let Some(tactic) = self.tactics.get(tactic_name) {
             // Apply to first goal
@@ -176,7 +181,9 @@ impl TacticInterpreter {
 
     pub fn run_script(&mut self, state: &mut TacticState, script: &str) -> Result<Proof, String> {
         let tactics = parse_tactic_script(script);
-        let mut proofs = Vec::new();
+        let initial_goal = state.goals.first().map(|g| g.statement);
+        let mut frames: Vec<ContinuationFrame> = Vec::new();
+        let mut roots: Vec<Proof> = Vec::new();
 
         for (name, arg_strs) in tactics {
             // Convert string args to ExprIds using state's interner
@@ -185,80 +192,61 @@ impl TacticInterpreter {
                 .filter_map(|s| chronos_parser::parse_auto(interner, s).ok())
                 .collect();
 
-            let result = self.run(state, &name, args);
-            match result {
+            match self.run(state, &name, args) {
                 TacticResult::Solved(proof) => {
-                    proofs.push(proof);
+                    if !state.goals.is_empty() {
+                        state.goals.remove(0);
+                    }
+                    deliver_proof(&mut frames, &mut roots, proof);
                 }
                 TacticResult::Subgoals(subgoals, cont) => {
-                    // Handle subgoals recursively
-                    let original_goals = std::mem::take(&mut state.goals);
-                    state.goals = subgoals;
-
-                    // Recursively solve subgoals
-                    let subproofs = self.solve_all_subgoals(state)?;
-
-                    // Combine with continuation
-                    let combined_proof = cont(subproofs);
-                    proofs.push(combined_proof);
-
-                    // Restore original goals
-                    state.goals = original_goals;
+                    let remaining = subgoals.len();
+                    if !state.goals.is_empty() {
+                        state.goals.splice(0..1, subgoals);
+                    }
+                    if remaining == 0 {
+                        deliver_proof(&mut frames, &mut roots, cont(vec![]));
+                    } else {
+                        frames.push(ContinuationFrame {
+                            cont,
+                            remaining,
+                            collected: Vec::new(),
+                        });
+                    }
                 }
                 TacticResult::Failed(msg) => return Err(msg),
             }
         }
 
-        // Combine all proofs
-        if proofs.len() == 1 {
-            Ok(proofs.pop().unwrap())
-        } else if proofs.is_empty() {
-            Ok(Proof::Trivial)
-        } else {
-            Err("Multiple proofs from script".to_string())
+        if !state.goals.is_empty() {
+            return Err(format!("{} goals remaining after script", state.goals.len()));
         }
-    }
-
-    fn solve_all_subgoals(&mut self, state: &mut TacticState) -> Result<Vec<Proof>, String> {
-        let mut proofs = Vec::new();
-
-        while let Some(goal) = state.goals.pop() {
-            // For now, try to solve with available tactics
-            // In a full implementation, this would use the Fable-guided search
-            // For now, we'll try a few basic tactics
-            let tactics_to_try = ["simp", "linarith", "ring", "field", "norm_num", "trivial"];
-
-            let mut solved = false;
-            for tactic_name in tactics_to_try {
-                let result = self.run(state, tactic_name, vec![]);
-                match result {
-                    TacticResult::Solved(proof) => {
-                        proofs.push(proof);
-                        solved = true;
-                        break;
+        if !frames.is_empty() {
+            return Err("unfinished subgoals after script".to_string());
+        }
+        match roots.len() {
+            1 => {
+                let proof = roots.pop().unwrap();
+                // The kernel is the judge: only return kernel-checked proofs.
+                let mut kernel = Kernel::new(state.interner.clone());
+                let thm = kernel
+                    .check(&proof)
+                    .map_err(|e| format!("kernel rejected proof: {}", e))?;
+                if let Some(g) = initial_goal {
+                    if thm.statement != g {
+                        return Err(
+                            "proof proves a different statement than the initial goal"
+                                .to_string(),
+                        );
                     }
-                    TacticResult::Subgoals(subgoals, cont) => {
-                        // Recursively solve subgoals
-                        let old_goals = std::mem::take(&mut state.goals);
-                        state.goals = subgoals;
-                        let subproofs = self.solve_all_subgoals(state)?;
-                        state.goals = old_goals;
-                        let combined = cont(subproofs);
-                        proofs.push(combined);
-                        solved = true;
-                        break;
-                    }
-                    TacticResult::Failed(_) => continue,
                 }
+                Ok(proof)
             }
-
-            if !solved {
-                return Err(format!("Could not solve goal"));
-            }
+            0 => Err("script produced no proof".to_string()),
+            _ => Err("Multiple proofs from script".to_string()),
         }
-
-        Ok(proofs)
     }
+
 
     /// Predict tactics using local AI (free, runs in-browser)
     #[cfg(feature = "local_ai")]
@@ -321,15 +309,38 @@ impl TacticInterpreter {
         }
     }
 
-    /// Initialize local AI engine (free, runs in-browser via WebGPU/WASM)
-    #[cfg(feature = "local_ai")]
-    pub async fn init_local_ai(&mut self, config: LocalAIConfig) -> Result<(), LocalAIError> {
-        let mut engine = LocalAIEngine::new(config).await?;
-        engine.load().await?;
-        self.local_ai = Some(engine);
-        Ok(())
-    }
+}
 
+/// One pending tactic continuation: collects `remaining` subproofs, then
+/// combines them into a single proof for the parent goal.
+struct ContinuationFrame {
+    cont: Box<dyn FnOnce(Vec<Proof>) -> Proof>,
+    remaining: usize,
+    collected: Vec<Proof>,
+}
+
+/// Feed a finished proof into the innermost pending continuation (or the
+/// root list when no continuation is pending), combining frames outward.
+fn deliver_proof(frames: &mut Vec<ContinuationFrame>, roots: &mut Vec<Proof>, mut proof: Proof) {
+    loop {
+        let complete = match frames.last_mut() {
+            None => {
+                roots.push(proof);
+                return;
+            }
+            Some(frame) => {
+                frame.collected.push(proof);
+                frame.remaining -= 1;
+                frame.remaining == 0
+            }
+        };
+        if complete {
+            let finished = frames.pop().expect("frame exists");
+            proof = (finished.cont)(finished.collected);
+        } else {
+            return;
+        }
+    }
 }
 
 /// Proof builder for constructing proofs interactively
@@ -337,7 +348,8 @@ pub struct ProofBuilder {
     interp: TacticInterpreter,
     state: TacticState,
     proof_stack: Vec<Proof>,
-    continuations: Vec<Box<dyn FnOnce(Vec<Proof>) -> Proof>>,
+    frames: Vec<ContinuationFrame>,
+    original_goal: Option<ExprId>,
 }
 
 impl ProofBuilder {
@@ -348,7 +360,8 @@ impl ProofBuilder {
             interp,
             state,
             proof_stack: Vec::new(),
-            continuations: Vec::new(),
+            frames: Vec::new(),
+            original_goal: None,
         }
     }
 
@@ -377,6 +390,9 @@ impl ProofBuilder {
     }
 
     pub fn goal(&mut self, statement: ExprId) {
+        if self.original_goal.is_none() {
+            self.original_goal = Some(statement);
+        }
         let id = self.state.goals.len();
         self.state.goals.push(Goal {
             id,
@@ -389,14 +405,26 @@ impl ProofBuilder {
         let result = self.interp.run(&mut self.state, name, args);
         match result {
             TacticResult::Solved(proof) => {
-                self.proof_stack.push(proof);
-                self.state.goals.remove(0);
+                if !self.state.goals.is_empty() {
+                    self.state.goals.remove(0);
+                }
+                deliver_proof(&mut self.frames, &mut self.proof_stack, proof);
                 Ok(())
             }
             TacticResult::Subgoals(subgoals, cont) => {
-                // Store continuation for later combination
-                self.continuations.push(cont);
-                self.state.goals.splice(0..1, subgoals);
+                let remaining = subgoals.len();
+                if !self.state.goals.is_empty() {
+                    self.state.goals.splice(0..1, subgoals);
+                }
+                if remaining == 0 {
+                    deliver_proof(&mut self.frames, &mut self.proof_stack, cont(vec![]));
+                } else {
+                    self.frames.push(ContinuationFrame {
+                        cont,
+                        remaining,
+                        collected: Vec::new(),
+                    });
+                }
                 Ok(())
             }
             TacticResult::Failed(msg) => Err(msg),
@@ -404,31 +432,39 @@ impl ProofBuilder {
     }
 
     pub fn done(&mut self) -> Result<Proof, String> {
-        if self.state.goals.is_empty() {
-            // Combine all proofs using stored continuations
-            let mut proofs = self.proof_stack.drain(..).collect::<Vec<_>>();
-
-            // Apply continuations in reverse order
-            for cont in self.continuations.drain(..).rev() {
-                if !proofs.is_empty() {
-                    proofs = vec![cont(proofs)];
-                }
-            }
-
-            if proofs.len() == 1 {
-                Ok(proofs.pop().unwrap())
-            } else if proofs.is_empty() {
-                Ok(Proof::Trivial)
-            } else {
-                Err("Multiple proofs on stack".to_string())
-            }
-        } else {
-            Err(format!("{} goals remaining", self.state.goals.len()))
+        if !self.state.goals.is_empty() {
+            return Err(format!("{} goals remaining", self.state.goals.len()));
         }
+        if !self.frames.is_empty() {
+            return Err("unfinished subgoals".to_string());
+        }
+        if self.proof_stack.len() != 1 {
+            return Err(if self.proof_stack.is_empty() {
+                "no proof produced".to_string()
+            } else {
+                "Multiple proofs on stack".to_string()
+            });
+        }
+        let proof = self.proof_stack[0].clone();
+        // The LCF contract: a proof is only handed out once the kernel has
+        // checked it against the goal recorded by `goal()`.
+        let mut kernel = Kernel::new(self.state.interner.clone());
+        let thm = kernel
+            .check(&proof)
+            .map_err(|e| format!("kernel rejected proof: {}", e))?;
+        if let Some(g) = self.original_goal {
+            if thm.statement != g {
+                return Err("kernel proof does not match the goal".to_string());
+            }
+        }
+        Ok(proof)
     }
 
     pub fn run_script(&mut self, script: &str) -> Result<Proof, String> {
-        self.interp.run_script(&mut self.state, script)
+        let proof = self.interp.run_script(&mut self.state, script)?;
+        self.proof_stack.clear();
+        self.proof_stack.push(proof.clone());
+        Ok(proof)
     }
 
     #[cfg(feature = "local_ai")]
@@ -455,33 +491,40 @@ impl Tactic for ApplyTactic {
     }
 
     fn apply(&self, state: &mut TacticState, goal: &Goal) -> TacticResult {
-        // Look for a hypothesis that matches the goal or can be applied
-        for (name, hyp) in &state.hypotheses {
-            // Check if hypothesis is an implication that can be applied
-            if let Some(proof) = try_apply_hypothesis(*hyp, goal.statement, &state.hypotheses, &state.interner) {
-                return TacticResult::Solved(proof);
+        // Find a hypothesis `antecedent -> goal`; the antecedent becomes a
+        // subgoal and the continuation closes it with modus ponens.
+        for (_name, hyp) in &state.hypotheses {
+            let hyp_expr = state.interner.get(*hyp).clone();
+            if let Expr::Fun(sym, args) = hyp_expr {
+                let head = symbol_str(sym);
+                if (head == "->" || head == "→" || head == "implies")
+                    && args.len() == 2
+                    && args[1] == goal.statement
+                {
+                    let antecedent = args[0];
+                    let hyp_stmt = *hyp;
+                    let subgoal = Goal {
+                        id: state.goals.len(),
+                        statement: antecedent,
+                        context: state.hypotheses.clone(),
+                    };
+                    return TacticResult::Subgoals(
+                        vec![subgoal],
+                        Box::new(move |proofs| {
+                            if proofs.len() == 1 {
+                                Proof::Mp(
+                                    Box::new(proofs[0].clone()),
+                                    Box::new(Proof::Assume(hyp_stmt)),
+                                )
+                            } else {
+                                Proof::Trivial
+                            }
+                        }),
+                    );
+                }
             }
         }
         TacticResult::Failed("apply: no applicable hypothesis found".to_string())
-    }
-}
-
-fn try_apply_hypothesis(hyp: ExprId, goal: ExprId, _hypotheses: &IndexMap<String, ExprId>, interner: &Interner) -> Option<Proof> {
-    // Match hyp (A -> B) against goal B, producing subgoal A
-    let hyp_expr = interner.get(hyp);
-    match hyp_expr {
-        Expr::Fun(sym, args) if symbol_str(*sym) == "->" && args.len() == 2 => {
-            let antecedent = args[0];
-            let consequent = args[1];
-            // Check if consequent matches goal (up to alpha-equivalence)
-            if expr_equals(interner, consequent, goal) {
-                // Return proof that applies the implication using modus ponens
-                Some(Proof::Mp(Box::new(Proof::Assume(antecedent)), Box::new(Proof::Assume(hyp))))
-            } else {
-                None
-            }
-        }
-        _ => None,
     }
 }
 
@@ -502,9 +545,26 @@ impl Tactic for RwTactic {
         // Use the interner from state
         let interner = &mut state.interner;
 
-        // Try to find an equality in hypotheses that can rewrite the goal
+        // Try to find an equality in hypotheses that can rewrite the goal.
+        // The continuation substitutes the equality back into the subgoal
+        // proof (Proof::Subst), so the combined proof proves the original goal.
         for (_name, hyp) in &state.hypotheses {
-            if let Some(new_goal) = try_rewrite_with(*hyp, goal.statement, &state.hypotheses, interner) {
+            if let Some((new_goal, eq_proof, from, to)) =
+                try_rewrite_with(*hyp, goal.statement, interner)
+            {
+                let orig_goal = goal.statement;
+                // Soundness guard: the kernel's Subst replaces *every*
+                // occurrence of `to`. Only keep this rewrite if inverting
+                // it on the new goal reproduces the original goal exactly
+                // (otherwise pre-existing occurrences of `to` would be
+                // rewritten too, corrupting the statement).
+                let inverse_ok = {
+                    let mut b = ExprBuilder::new(&mut *interner);
+                    rewrite_subexpr(&mut b, new_goal, to, from) == Some(orig_goal)
+                };
+                if !inverse_ok {
+                    continue;
+                }
                 let subgoal = Goal {
                     id: state.goals.len(),
                     statement: new_goal,
@@ -512,13 +572,22 @@ impl Tactic for RwTactic {
                 };
                 return TacticResult::Subgoals(
                     vec![subgoal],
-                    Box::new(|proofs| {
-                        if let Some(p) = proofs.first() {
-                            p.clone()
+                    Box::new(move |proofs| {
+                        if proofs.len() == 1 {
+                            if new_goal == orig_goal {
+                                proofs[0].clone()
+                            } else {
+                                Proof::Subst(
+                                    Box::new(eq_proof.clone()),
+                                    from,
+                                    to,
+                                    Box::new(proofs[0].clone()),
+                                )
+                            }
                         } else {
                             Proof::Trivial
                         }
-                    })
+                    }),
                 );
             }
         }
@@ -526,32 +595,42 @@ impl Tactic for RwTactic {
     }
 }
 
-fn try_rewrite_with(equality: ExprId, target: ExprId, _hypotheses: &IndexMap<String, ExprId>, interner: &mut Interner) -> Option<ExprId> {
-    // Rewrite target using equality (lhs = rhs or rhs = lhs)
+/// Rewrite `target` using `equality : lhs = rhs` (either direction).
+/// Returns the rewritten goal, a proof of `from = to` for the direction
+/// actually applied, and the (from, to) pair that was replaced.
+fn try_rewrite_with(
+    equality: ExprId,
+    target: ExprId,
+    interner: &mut Interner,
+) -> Option<(ExprId, Proof, ExprId, ExprId)> {
     let eq_expr = interner.get(equality).clone();
     match eq_expr {
         Expr::Fun(sym, args) if symbol_str(sym) == "=" && args.len() == 2 => {
             let lhs = args[0];
             let rhs = args[1];
+            let fwd = Proof::Assume(equality);
+            let bwd = Proof::Symm(Box::new(Proof::Assume(equality)));
 
-            // Try to match target with lhs, replace with rhs
-            if expr_equals(interner, target, lhs) {
-                return Some(rhs);
+            // Whole-goal replacement, both directions.
+            if target == lhs {
+                return Some((rhs, fwd, lhs, rhs));
             }
-            // Try to match target with rhs, replace with lhs
-            if expr_equals(interner, target, rhs) {
-                return Some(lhs);
+            if target == rhs {
+                return Some((lhs, bwd, rhs, lhs));
             }
 
-            // Try to find subexpression matching lhs and replace with rhs
-            let mut builder = ExprBuilder::new(interner);
-            if let Some(new_target) = rewrite_subexpr(&mut builder, target, lhs, rhs) {
-                return Some(new_target);
+            // Subexpression replacement, both directions.
+            {
+                let mut builder = ExprBuilder::new(interner);
+                if let Some(new_target) = rewrite_subexpr(&mut builder, target, lhs, rhs) {
+                    return Some((new_target, fwd, lhs, rhs));
+                }
             }
-            // Try reverse
-            let mut builder = ExprBuilder::new(interner);
-            if let Some(new_target) = rewrite_subexpr(&mut builder, target, rhs, lhs) {
-                return Some(new_target);
+            {
+                let mut builder = ExprBuilder::new(interner);
+                if let Some(new_target) = rewrite_subexpr(&mut builder, target, rhs, lhs) {
+                    return Some((new_target, bwd, rhs, lhs));
+                }
             }
         }
         _ => {}
@@ -665,7 +744,11 @@ impl Tactic for SimpTactic {
                 if is_true(&simplified, interner) {
                     TacticResult::Solved(Proof::Simp(goal.statement))
                 } else {
-                    // Create subgoal with simplified statement
+                    // Create subgoal with simplified statement. If the
+                    // statement changed, the continuation re-establishes the
+                    // original goal via the trusted Simp oracle (the
+                    // simplifier already verified goal ≡ simplified).
+                    let goal_stmt = goal.statement;
                     let subgoal = Goal {
                         id: state.goals.len(),
                         statement: simplified,
@@ -673,11 +756,11 @@ impl Tactic for SimpTactic {
                     };
                     TacticResult::Subgoals(
                         vec![subgoal],
-                        Box::new(|proofs| {
-                            if let Some(p) = proofs.first() {
-                                p.clone()
+                        Box::new(move |proofs| {
+                            if simplified == goal_stmt {
+                                proofs.first().cloned().unwrap_or(Proof::Trivial)
                             } else {
-                                Proof::Trivial
+                                Proof::Simp(goal_stmt)
                             }
                         })
                     )
@@ -718,9 +801,13 @@ impl Tactic for InductionTactic {
     }
 
     fn apply(&self, state: &mut TacticState, goal: &Goal) -> TacticResult {
-        // Check if goal is a forall over a natural number
-        // Create base case and inductive step subgoals
+        // Induction applies to ∀-statements: base P(0), step P(n) → P(n+1).
         let interner = &mut state.interner;
+        let is_forall = matches!(interner.get(goal.statement), Expr::Fun(sym, args)
+            if (symbol_str(*sym) == "∀" || symbol_str(*sym) == "forall") && args.len() >= 2);
+        if !is_forall {
+            return TacticResult::Failed("induction: goal is not a ∀ statement".to_string());
+        }
         let base_goal = Goal {
             id: state.goals.len(),
             statement: create_base_case(goal.statement, interner),
@@ -796,8 +883,7 @@ fn create_inductive_step(goal: ExprId, interner: &mut Interner) -> ExprId {
                 // Create a builder to construct expressions
                 let mut builder = ExprBuilder::new(interner);
                 // Create implication: P(n) → P(n+1)
-                let n = builder.symbol("n");
-                let n_var = builder.var(n);
+                let n_var = builder.var(var_sym);
                 let one = builder.int(1);
                 let n_plus_1 = builder.add(&[n_var, one]);
                 let p_n = substitute_var_inner(&mut builder, body, var_sym, n_var);
@@ -912,9 +998,17 @@ impl Tactic for CasesTactic {
     }
 
     fn apply(&self, state: &mut TacticState, goal: &Goal) -> TacticResult {
-        // Case analysis on a variable or expression
+        // Case analysis splits a ∨/∧ goal into its components.
         let interner = &mut state.interner;
         let goal_stmt = goal.statement;
+        let is_disj = matches!(interner.get(goal_stmt), Expr::Fun(sym, args)
+            if (symbol_str(*sym) == "∨" || symbol_str(*sym) == "or"
+                || symbol_str(*sym) == "∧" || symbol_str(*sym) == "and") && args.len() >= 2);
+        if !is_disj {
+            return TacticResult::Failed(
+                "cases: goal is not a disjunction or conjunction".to_string(),
+            );
+        }
         let case1_stmt = create_case_1(goal_stmt, interner);
         let case2_stmt = create_case_2(goal_stmt, interner);
         let case1 = Goal {
@@ -1103,10 +1197,15 @@ impl Tactic for TrivialTactic {
     }
 
     fn apply(&self, state: &mut TacticState, goal: &Goal) -> TacticResult {
-        // Check if goal is syntactically true
+        // The kernel's `trivial` proves only the literal proposition
+        // `true`; other syntactically-true goals close via the Simp oracle.
         let interner = &state.interner;
-        if is_trivially_true(interner, goal.statement) {
+        let is_true_lit = matches!(interner.get(goal.statement), Expr::Fun(sym, args)
+            if args.is_empty() && symbol_str(*sym) == "true");
+        if is_true_lit {
             TacticResult::Solved(Proof::Trivial)
+        } else if is_trivially_true(interner, goal.statement) {
+            TacticResult::Solved(Proof::Simp(goal.statement))
         } else {
             TacticResult::Failed("goal is not trivially true".to_string())
         }
@@ -1122,9 +1221,12 @@ impl Tactic for AssumeTactic {
     }
 
     fn apply(&self, state: &mut TacticState, goal: &Goal) -> TacticResult {
-        // Assume tactic just closes the current goal by adding it as a hypothesis
-        // This is a placeholder - in practice you'd add the goal as an assumption
-        TacticResult::Solved(Proof::Trivial)
+        // Close the goal only if it is literally one of the hypotheses.
+        if state.hypotheses.values().any(|h| *h == goal.statement) {
+            TacticResult::Solved(Proof::Assume(goal.statement))
+        } else {
+            TacticResult::Failed("assume: goal is not among the hypotheses".to_string())
+        }
     }
 }
 
@@ -1178,47 +1280,43 @@ mod tests {
 
     #[test]
     fn test_proof_builder_basic() {
-        let interner = Interner::new();
-        let mut builder = ProofBuilder::new(super::kernel::Kernel::new(interner));
+        let mut builder = ProofBuilder::new(super::kernel::Kernel::new(Interner::new()));
 
         let x = intern("x");
         let y = intern("y");
-        let interner = Arc::new(Interner::new());
-        let mut builder2 = ExprBuilder::new(Arc::clone(&interner));
+        let eq = {
+            let mut expr_builder = ExprBuilder::new(&mut builder.state_mut().interner);
+            let expr = expr_builder.add(&[expr_builder.var(x), expr_builder.var(y)]);
+            let rhs = expr_builder.add(&[expr_builder.var(y), expr_builder.var(x)]);
+            expr_builder.fun(intern("="), &[expr, rhs])
+        };
 
-        let expr = builder2.add(&[builder2.var(x), builder2.var(y)]);
-        let eq = builder2.fun(
-            SymbolId::new(interner.intern("=")),
-            smallvec::smallvec![expr, builder2.add(&[builder2.var(y), builder2.var(x)])],
-        );
-
-        builder2.have("h1", eq);
-        builder2.goal(eq);
+        builder.have("h1", eq);
+        builder.goal(eq);
 
         // Test that we can add hypotheses and goals
-        assert_eq!(builder2.state.hypotheses.len(), 1);
-        assert_eq!(builder2.state.goals.len(), 1);
+        assert_eq!(builder.state().hypotheses.len(), 1);
+        assert_eq!(builder.state().goals.len(), 1);
     }
 
     #[test]
     fn test_trivial_tactic() {
-        let interner = Arc::new(Interner::new());
-        let mut builder = ExprBuilder::new(Arc::clone(&interner));
-
-        let true_expr = builder.fun(
-            SymbolId::new(interner.intern("true")),
-            smallvec::smallvec![],
-        );
+        let mut interner = Interner::new();
+        let true_expr = {
+            let mut builder = ExprBuilder::new(&mut interner);
+            builder.fun(intern("true"), &[])
+        };
 
         let trivial = TrivialTactic;
-        let state = TacticState {
+        let mut state = TacticState {
             goals: vec![Goal { id: 0, statement: true_expr, context: IndexMap::new() }],
             hypotheses: IndexMap::new(),
             variables: IndexMap::new(),
+            interner,
         };
 
-        let result = trivial.apply(&mut state.clone(), &state.goals[0]);
-        // Should fail because we create a new interner that doesn't have "true"
-        // This is expected behavior - the tactic needs the correct interner
+        let goal = state.goals[0].clone();
+        let result = trivial.apply(&mut state, &goal);
+        assert!(matches!(result, TacticResult::Solved(Proof::Trivial)));
     }
 }

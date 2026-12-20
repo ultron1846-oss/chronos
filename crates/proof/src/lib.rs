@@ -47,7 +47,7 @@ mod tests {
     #[test]
     fn test_kernel_basic() {
         let interner = Interner::new();
-        let kernel = Kernel::new(interner);
+        let mut kernel = Kernel::new(interner);
         let proof = Proof::Trivial;
 
         let result = kernel.check(&proof);
