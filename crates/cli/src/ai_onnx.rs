@@ -13,10 +13,11 @@
 //! - Exports that *require* `past_key_values` inputs will fail to run;
 //!   callers (`chronos-cli`'s `ai_command`) treat any failure here as
 //!   "model unavailable" and fall back to deterministic English.
-//! - This module is only compiled with the `commander` feature, which
-//!   pulls in `ort` + `tokenizers`. `chronos-neural` is excluded from
-//!   the default workspace build precisely because `ort` needs a
-//!   native ONNX Runtime toolchain (clang et al.).
+//! - Lives in the CLI crate (feature `ai`) rather than
+//!   `chronos-neural`: the neural crate predates the `ort` 2.0-rc15
+//!   API and does not compile yet, and the commander must not be held
+//!   hostage to it. Building it needs a native ONNX Runtime toolchain
+//!   (clang et al.).
 
 use thiserror::Error;
 
@@ -49,7 +50,7 @@ pub enum CommanderError {
 
 /// A loaded small instruct model ready to complete chat prompts.
 pub struct OnnxCommander {
-    session: ort::Session,
+    session: ort::session::Session,
     tokenizer: tokenizers::Tokenizer,
     eos_token_ids: Vec<i64>,
 }
@@ -67,7 +68,7 @@ impl OnnxCommander {
         let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
             .map_err(|e| CommanderError::TokenizerLoadingFailed(e.to_string()))?;
 
-        let session = ort::Session::builder()
+        let session = ort::session::Session::builder()
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?
             .with_model_from_file(model_path)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?;
@@ -118,17 +119,16 @@ impl OnnxCommander {
             let attention_mask: Vec<i64> = vec![1; seq_len];
 
             let input_ids_tensor =
-                ort::Tensor::from_array((input_ids.as_slice(), &shape[..]))
+                ort::value::Tensor::from_array((input_ids.as_slice(), &shape[..]))
                     .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
             let attention_mask_tensor =
-                ort::Tensor::from_array((attention_mask.as_slice(), &shape[..]))
+                ort::value::Tensor::from_array((attention_mask.as_slice(), &shape[..]))
                     .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
             let inputs = ort::inputs![
                 "input_ids" => input_ids_tensor,
                 "attention_mask" => attention_mask_tensor
-            ]
-            .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
+            ];
             let outputs = self
                 .session
                 .run(inputs)

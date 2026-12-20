@@ -61,8 +61,8 @@ pub const MIN_CONFIDENCE: f32 = 0.5;
 pub const MAX_PAYLOAD_LEN: usize = 500;
 
 /// Anything that can complete a chat prompt into raw text. The real
-/// implementation is the ONNX commander in `chronos-neural` (behind the
-/// `commander`/`onnx` features); tests use a canned fake.
+/// implementation is the ONNX commander in this crate (`crate::ai_onnx`,
+/// behind the `ai` feature); tests use a canned fake.
 pub trait CommandModel {
     fn complete(&mut self, system: &str, user: &str) -> Result<String, String>;
 }
@@ -105,7 +105,7 @@ pub fn resolve_model_paths() -> (String, String) {
 #[cfg(feature = "ai")]
 pub fn load_commander() -> Result<Box<dyn CommandModel>, String> {
     let (model_path, tokenizer_path) = resolve_model_paths();
-    let inner = chronos_neural::commander::OnnxCommander::load(&model_path, &tokenizer_path)
+    let inner = crate::ai_onnx::OnnxCommander::load(&model_path, &tokenizer_path)
         .map_err(|e| e.to_string())?;
     Ok(Box::new(NeuralCommander(inner)))
 }
@@ -301,10 +301,10 @@ fn truncate(s: &str, max_chars: usize) -> String {
     out
 }
 
-/// Feature-`ai` provider: adapts `chronos_neural`'s ONNX commander to
-/// the [`CommandModel`] trait.
+/// Feature-`ai` provider: adapts the in-crate ONNX commander to the
+/// [`CommandModel`] trait.
 #[cfg(feature = "ai")]
-struct NeuralCommander(chronos_neural::commander::OnnxCommander);
+struct NeuralCommander(crate::ai_onnx::OnnxCommander);
 
 #[cfg(feature = "ai")]
 impl CommandModel for NeuralCommander {

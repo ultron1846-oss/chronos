@@ -28,6 +28,11 @@ chronos-polynomial = { path = "../polynomial" }
 chronos-proof = { path = "../proof", optional = true }
 chronos-science = { path = "../science", optional = true }
 chronos-neural = { path = "../neural", optional = true }
+# Direct deps for the local-AI commander runner (ai_onnx.rs). The
+# runner lives here, not in chronos-neural, because that crate
+# predates the ort 2.0-rc15 API and does not compile yet.
+ort = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
 chronos-calculus = { path = "../calculus", optional = true }
 chronos-verify = { path = "../verify", optional = true }
 clap = { workspace = true }
@@ -62,7 +67,7 @@ english = ["calculus", "proof", "simplify"]
 # Optional small-LLM commander (SmolLM2-135M ONNX): `chronos ask --ai "..."`
 # or REPL `:ai ...`. Off by default; enabling it needs a native ONNX
 # Runtime build (clang etc.), same constraint as `neural`/`local_ai`.
-ai = ["chronos-neural/commander"]
+ai = ["dep:ort", "dep:tokenizers"]
 
 # WASM feature groups for code splitting
 wasm_core = ["chronos-core/wasm", "chronos-parser/wasm", "chronos-polynomial/wasm"]

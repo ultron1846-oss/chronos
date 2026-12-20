@@ -31,10 +31,12 @@ scripts/download-ai-model.sh   # → models/smollm2-135m-int4.onnx + tokenizer
 cargo build -p chronos-cli --features ai
 ```
 
-The `ai` feature pulls in `chronos-neural/commander` → `ort` +
-`tokenizers`, so building it needs a native ONNX Runtime toolchain
-(clang etc.) — the same reason `chronos-neural` is excluded from the
-default workspace build. Nothing changes in the default build.
+The `ai` feature pulls in `ort` + `tokenizers` directly (the runner
+lives in `crates/cli/src/ai_onnx.rs`), so building it needs a native
+ONNX Runtime toolchain (clang etc.). Nothing changes in the default
+build. Note the runner deliberately does *not* live in
+`chronos-neural`: that crate predates the `ort` 2.0-rc15 API and does
+not compile yet, and the commander must not be held hostage to it.
 
 ## Using it
 
@@ -84,7 +86,7 @@ plus a line telling you the local AI was unavailable and why.
   cache), capped at 96 new tokens. On CPU a 135M model typically answers
   in a few seconds; the 0.5B is slower.
 - **Model format**: exports that *require* `past_key_values` inputs are
-  not supported by the runner (`crates/neural/src/commander.rs`).
+  not supported by the runner (`crates/cli/src/ai_onnx.rs`).
 - **Quality**: a 135M model will misunderstand some phrasings. That's
   expected — validation + fallback exist precisely so a wrong JSON
   command degrades to the built-in English handling instead of a wrong

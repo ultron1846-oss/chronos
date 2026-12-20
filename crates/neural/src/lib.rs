@@ -20,8 +20,6 @@ pub mod premise_sel;
 pub mod guided_search;
 pub mod language;
 pub mod router;
-#[cfg(feature = "commander")]
-pub mod commander;
 #[cfg(feature = "fable")]
 pub mod fable;
 #[cfg(feature = "local_ai")]

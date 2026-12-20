@@ -26,6 +26,8 @@ mod native_server;
 
 mod english;
 mod ai_command;
+#[cfg(feature = "ai")]
+mod ai_onnx;
 #[cfg(feature = "native_server")]
 use native_server::run_server;
 
