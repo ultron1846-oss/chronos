@@ -5,14 +5,22 @@
 //! formats a ChatML prompt, and generates greedily, token by token,
 //! until EOS, a complete JSON object, or `MAX_NEW_TOKENS`.
 //!
+//! Two generation modes, chosen from the session's declared inputs:
+//! - **KV-cache mode** (transformers.js-style exports): the graph
+//!   declares `past_key_values.{i}.key/.value` inputs and returns
+//!   `present.{i}.key/.value` outputs. Prefill runs the whole prompt
+//!   with empty past tensors; subsequent steps feed back the cached
+//!   presents with a single new token.
+//! - **Full-sequence mode**: no past inputs declared; the whole
+//!   sequence is re-fed every step (slower, but works for plain
+//!   exports). `position_ids` is fed only if the graph declares it.
+//!
 //! Scope notes, honestly:
-//! - Generation recomputes the full sequence at every step (no KV
-//!   cache): O(n^2) forwards, fine at 135M scale for a ~100-token JSON
-//!   reply, and it works with plain ONNX exports whose only inputs are
-//!   `input_ids` + `attention_mask` and whose output is `logits`.
-//! - Exports that *require* `past_key_values` inputs will fail to run;
-//!   callers (`chronos-cli`'s `ai_command`) treat any failure here as
-//!   "model unavailable" and fall back to deterministic English.
+//! - Exports that *require* `past_key_values` inputs are supported via
+//!   KV mode above; the empty-past shape's kv-heads/head-dim come from
+//!   SmolLM2-135M defaults (3 × 64), overridable with
+//!   `CHRONOS_AI_KV_HEADS` / `CHRONOS_AI_HEAD_DIM` for other models
+//!   (layer count is read from the graph's input names).
 //! - Lives in the CLI crate (feature `ai`) rather than
 //!   `chronos-neural`: the neural crate predates the `ort` 2.0-rc15
 //!   API and does not compile yet, and the commander must not be held
@@ -31,6 +39,10 @@ const MAX_NEW_TOKENS: usize = 96;
 /// `<|im_end|>`; older exports use `<|end_of_text|>` or `</s>`.
 const EOS_CANDIDATES: [&str; 4] = ["<|im_end|>", "<|end_of_text|>", "</s>", "<eos>"];
 
+/// SmolLM2-135M defaults for empty KV-cache tensor shapes.
+const DEFAULT_KV_HEADS: usize = 3;
+const DEFAULT_HEAD_DIM: usize = 64;
+
 #[derive(Debug, Error)]
 pub enum CommanderError {
     #[error("model loading failed: {0}")]
@@ -48,11 +60,42 @@ pub enum CommanderError {
     ModelFileMissing(String),
 }
 
+/// One cached key/value tensor (shape + flattened f32 data), cloned out
+/// of a step's outputs so it can be fed back as the next step's past.
+#[derive(Clone)]
+struct CachedTensor {
+    dims: Vec<usize>,
+    data: Vec<f32>,
+}
+
+fn i64_tensor(
+    dims: &[usize],
+    data: Vec<i64>,
+) -> Result<ort::value::Tensor<i64>, CommanderError> {
+    ort::value::Tensor::from_array((dims, data))
+        .map_err(|e| CommanderError::InferenceFailed(e.to_string()))
+}
+
+fn f32_tensor(
+    dims: &[usize],
+    data: Vec<f32>,
+) -> Result<ort::value::Tensor<f32>, CommanderError> {
+    ort::value::Tensor::from_array((dims, data))
+        .map_err(|e| CommanderError::InferenceFailed(e.to_string()))
+}
+
 /// A loaded small instruct model ready to complete chat prompts.
 pub struct OnnxCommander {
     session: ort::session::Session,
     tokenizer: tokenizers::Tokenizer,
     eos_token_ids: Vec<i64>,
+    /// Declared graph input names (drives KV/position_ids handling).
+    input_names: Vec<String>,
+    /// Number of transformer layers if the graph uses a KV cache,
+    /// else 0 (full-sequence mode).
+    num_layers: usize,
+    kv_heads: usize,
+    head_dim: usize,
 }
 
 impl OnnxCommander {
@@ -80,6 +123,30 @@ impl OnnxCommander {
             .commit_from_file(model_path)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?;
 
+        // Discover KV-cache inputs, if any: past_key_values.{i}.key
+        let input_names: Vec<String> = session
+            .inputs()
+            .iter()
+            .map(|input| input.name().to_string())
+            .collect();
+        let num_layers = input_names
+            .iter()
+            .filter_map(|name| name.strip_prefix("past_key_values."))
+            .filter_map(|rest| rest.strip_suffix(".key"))
+            .filter_map(|idx| idx.parse::<usize>().ok())
+            .max()
+            .map(|max| max + 1)
+            .unwrap_or(0);
+
+        let kv_heads = std::env::var("CHRONOS_AI_KV_HEADS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(DEFAULT_KV_HEADS);
+        let head_dim = std::env::var("CHRONOS_AI_HEAD_DIM")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(DEFAULT_HEAD_DIM);
+
         // Collect whichever EOS spellings this tokenizer actually has.
         // If none match, generation simply relies on the JSON-complete
         // check and the token cap below.
@@ -93,17 +160,21 @@ impl OnnxCommander {
             session,
             tokenizer,
             eos_token_ids,
+            input_names,
+            num_layers,
+            kv_heads,
+            head_dim,
         })
+    }
+
+    fn has_input(&self, name: &str) -> bool {
+        self.input_names.iter().any(|n| n == name)
     }
 
     /// Complete one chat turn: `system` + `user` in, raw model text out.
     /// Greedy decoding (argmax) on purpose — for command emission we
     /// want the most likely JSON, not creativity.
-    pub fn complete(
-        &mut self,
-        system: &str,
-        user: &str,
-    ) -> Result<String, CommanderError> {
+    pub fn complete(&mut self, system: &str, user: &str) -> Result<String, CommanderError> {
         let prompt = format!(
             "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n",
             system, user
@@ -113,38 +184,87 @@ impl OnnxCommander {
             .tokenizer
             .encode(prompt.as_str(), true)
             .map_err(|e| CommanderError::TokenizerError(e.to_string()))?;
-        let mut input_ids: Vec<i64> = encoding
-            .get_ids()
-            .iter()
-            .map(|&id| id as i64)
-            .collect();
-        let prompt_len = input_ids.len();
+        let prompt_ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
+
+        let kv_mode = self.num_layers > 0;
+        let wants_position_ids = self.has_input("position_ids");
+
+        // KV-cache state: per layer, the last step's present key/value.
+        let mut past: Vec<Option<(CachedTensor, CachedTensor)>> =
+            vec![None; self.num_layers];
+        // Full-sequence mode working set (unused in KV mode).
+        let mut sequence: Vec<i64> = prompt_ids.clone();
+        // KV mode: ids fed at the current step (whole prompt first).
+        let mut step_ids: Vec<i64> = prompt_ids.clone();
+        // Tokens already in the KV cache (= position offset of step_ids).
+        let mut past_len: usize = 0;
+        let mut generated_ids: Vec<u32> = Vec::new();
 
         for _ in 0..MAX_NEW_TOKENS {
-            let seq_len = input_ids.len();
-            // ort rc15 from_array takes (shape, owned data).
-            let shape = [1usize, seq_len];
-            let attention_mask: Vec<i64> = vec![1; seq_len];
+            let feed_ids: Vec<i64> = if kv_mode {
+                step_ids.clone()
+            } else {
+                sequence.clone()
+            };
+            let seq_len = feed_ids.len();
+            let total_len = if kv_mode {
+                past_len + seq_len
+            } else {
+                seq_len
+            };
+            let position_offset = if kv_mode { past_len } else { 0 };
 
-            let input_ids_tensor =
-                ort::value::Tensor::from_array((shape, input_ids.clone()))
-                    .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
-            let attention_mask_tensor =
-                ort::value::Tensor::from_array((shape, attention_mask))
-                    .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
-            // The SmolLM2 ONNX export requires position_ids (rotary
-            // embeddings); without it the graph fails at runtime with
-            // "Missing Input: position_ids".
-            let position_ids: Vec<i64> = (0..seq_len as i64).collect();
-            let position_ids_tensor =
-                ort::value::Tensor::from_array((shape, position_ids))
-                    .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
+            let mut inputs: Vec<(
+                std::borrow::Cow<'_, str>,
+                ort::value::SessionInputValue<'_>,
+            )> = Vec::new();
+            inputs.push((
+                "input_ids".into(),
+                i64_tensor(&[1, seq_len], feed_ids)?.into(),
+            ));
+            inputs.push((
+                "attention_mask".into(),
+                i64_tensor(&[1, total_len], vec![1; total_len])?.into(),
+            ));
+            if wants_position_ids {
+                let position_ids: Vec<i64> =
+                    (position_offset..position_offset + seq_len)
+                        .map(|p| p as i64)
+                        .collect();
+                inputs.push((
+                    "position_ids".into(),
+                    i64_tensor(&[1, seq_len], position_ids)?.into(),
+                ));
+            }
+            if kv_mode {
+                for layer in 0..self.num_layers {
+                    let (key, value) = match &past[layer] {
+                        Some(pair) => pair.clone(),
+                        None => {
+                            let empty_dims = [1, self.kv_heads, 0, self.head_dim];
+                            (
+                                CachedTensor {
+                                    dims: empty_dims.to_vec(),
+                                    data: Vec::new(),
+                                },
+                                CachedTensor {
+                                    dims: empty_dims.to_vec(),
+                                    data: Vec::new(),
+                                },
+                            )
+                        }
+                    };
+                    inputs.push((
+                        format!("past_key_values.{}.key", layer).into(),
+                        f32_tensor(&key.dims, key.data)?.into(),
+                    ));
+                    inputs.push((
+                        format!("past_key_values.{}.value", layer).into(),
+                        f32_tensor(&value.dims, value.data)?.into(),
+                    ));
+                }
+            }
 
-            let inputs = ort::inputs![
-                "input_ids" => input_ids_tensor,
-                "attention_mask" => attention_mask_tensor,
-                "position_ids" => position_ids_tensor
-            ];
             let outputs = self
                 .session
                 .run(inputs)
@@ -169,8 +289,7 @@ impl OnnxCommander {
                 )));
             }
             let vocab_size = logits_shape[2] as usize;
-            let last_logits =
-                &all_logits[(seq_len - 1) * vocab_size..][..vocab_size];
+            let last_logits = &all_logits[(seq_len - 1) * vocab_size..][..vocab_size];
 
             // Greedy: argmax over the final position's logits.
             let mut next_id: i64 = 0;
@@ -185,14 +304,23 @@ impl OnnxCommander {
             if self.eos_token_ids.contains(&next_id) {
                 break;
             }
-            input_ids.push(next_id);
+            generated_ids.push(next_id as u32);
+
+            if kv_mode {
+                // Cache this step's presents for the next step.
+                for layer in 0..self.num_layers {
+                    let key = extract_cached(&outputs, layer, "key")?;
+                    let value = extract_cached(&outputs, layer, "value")?;
+                    past[layer] = Some((key, value));
+                }
+                past_len = total_len;
+                step_ids = vec![next_id];
+            } else {
+                sequence.push(next_id);
+            }
 
             // Early stop: once a complete JSON object has been emitted
             // there is nothing more we want from a commander model.
-            let generated_ids: Vec<u32> = input_ids[prompt_len..]
-                .iter()
-                .map(|&id| id as u32)
-                .collect();
             if let Ok(text) = self.tokenizer.decode(&generated_ids, true) {
                 let trimmed = text.trim();
                 if trimmed.contains('{') && trimmed.ends_with('}') {
@@ -201,12 +329,35 @@ impl OnnxCommander {
             }
         }
 
-        let generated_ids: Vec<u32> = input_ids[prompt_len..]
-            .iter()
-            .map(|&id| id as u32)
-            .collect();
         self.tokenizer
             .decode(&generated_ids, true)
             .map_err(|e| CommanderError::TokenizerError(e.to_string()))
     }
+}
+
+/// Clone one `present.{layer}.{kind}` (or `past_key_values.{layer}.{kind}`)
+/// output tensor out of a finished step.
+fn extract_cached(
+    outputs: &ort::session::SessionOutputs,
+    layer: usize,
+    kind: &str,
+) -> Result<CachedTensor, CommanderError> {
+    let present_name = format!("present.{}.{}", layer, kind);
+    let past_name = format!("past_key_values.{}.{}", layer, kind);
+    let value = outputs
+        .get(&present_name)
+        .or_else(|| outputs.get(&past_name))
+        .ok_or_else(|| {
+            CommanderError::InferenceFailed(format!(
+                "missing KV output {} (also tried {})",
+                present_name, past_name
+            ))
+        })?;
+    let (shape, data) = value
+        .try_extract_tensor::<f32>()
+        .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
+    Ok(CachedTensor {
+        dims: shape.iter().map(|&d| d as usize).collect(),
+        data: data.to_vec(),
+    })
 }
