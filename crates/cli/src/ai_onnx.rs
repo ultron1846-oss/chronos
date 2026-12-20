@@ -50,7 +50,7 @@ pub enum CommanderError {
 
 /// A loaded small instruct model ready to complete chat prompts.
 pub struct OnnxCommander {
-    session: ort::session::Session<'static>,
+    session: ort::session::Session,
     tokenizer: tokenizers::Tokenizer,
     eos_token_ids: Vec<i64>,
 }
@@ -69,16 +69,13 @@ impl OnnxCommander {
             .map_err(|e| CommanderError::TokenizerLoadingFailed(e.to_string()))?;
 
         // ort 2.0-rc15: the session builder takes an &Environment and
-        // the terminal builder method is commit_from_file. The
-        // environment is leaked to 'static because Session borrows it
-        // and a self-referential struct cannot hold both.
-        let environment: &'static ort::environment::Environment =
-            Box::leak(Box::new(
-                ort::init()
-                    .commit()
-                    .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?,
-            ));
-        let session = ort::session::Session::builder(environment)
+        // the terminal builder method is commit_from_file. Session
+        // owns what it needs in rc15 (no lifetime parameter), so the
+        // environment can be a plain local.
+        let environment = ort::init()
+            .build()
+            .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?;
+        let session = ort::session::Session::builder(&environment)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?
             .commit_from_file(model_path)
             .map_err(|e| CommanderError::ModelLoadingFailed(e.to_string()))?;

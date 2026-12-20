@@ -56,7 +56,7 @@ pub fn fallback_answer() -> String {
     "I don't know the answer to that one — I'm a mathematics engine, so my \
      knowledge is mostly symbolic math rather than general trivia. Try asking \
      me to differentiate, integrate, simplify, or prove something, or type \
-     'help' to see what I can do."
+     'help' to see what I can do.".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -235,7 +235,7 @@ fn eval_numeric(interner: &Interner, expr: ExprId) -> Option<BigRational> {
         }
         Expr::Neg(e) => Some(-eval_numeric(interner, *e)?),
         Expr::Pow(base, exp) => {
-            let b = eval_numeric(interner, base)?;
+            let b = eval_numeric(interner, *base)?;
             let e = match interner.get(*exp) {
                 Expr::Int(n) => n.to_i64()?,
                 _ => return None,
@@ -1403,7 +1403,8 @@ fn arithmetic_answer(interner: &mut Interner, raw: &str, _lower: &str) -> Option
     // math ("x^2 + 1") must fall through to the REPL's original behaviour.
     let text_norm = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let changed = candidate != text_norm;
-    let lower_words = words_of(&raw.to_lowercase());
+    let raw_lower = raw.to_lowercase();
+    let lower_words = words_of(&raw_lower);
     let word_math = lower_words.iter().any(|w| {
         matches!(
             *w,
