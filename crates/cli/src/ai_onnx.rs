@@ -132,10 +132,18 @@ impl OnnxCommander {
             let attention_mask_tensor =
                 ort::value::Tensor::from_array((shape, attention_mask))
                     .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
+            // The SmolLM2 ONNX export requires position_ids (rotary
+            // embeddings); without it the graph fails at runtime with
+            // "Missing Input: position_ids".
+            let position_ids: Vec<i64> = (0..seq_len as i64).collect();
+            let position_ids_tensor =
+                ort::value::Tensor::from_array((shape, position_ids))
+                    .map_err(|e| CommanderError::InferenceFailed(e.to_string()))?;
 
             let inputs = ort::inputs![
                 "input_ids" => input_ids_tensor,
-                "attention_mask" => attention_mask_tensor
+                "attention_mask" => attention_mask_tensor,
+                "position_ids" => position_ids_tensor
             ];
             let outputs = self
                 .session
