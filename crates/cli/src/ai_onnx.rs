@@ -176,7 +176,7 @@ impl OnnxCommander {
     /// want the most likely JSON, not creativity.
     pub fn complete(&mut self, system: &str, user: &str) -> Result<String, CommanderError> {
         let prompt = format!(
-            "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n",
+            "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n{{",
             system, user
         );
 
@@ -317,16 +317,21 @@ impl OnnxCommander {
             // Early stop: once a complete JSON object has been emitted
             // there is nothing more we want from a commander model.
             if let Ok(text) = self.tokenizer.decode(&generated_ids, true) {
-                let trimmed = text.trim();
+                let combined = format!("{{{}", text);
+                let trimmed = combined.trim();
                 if trimmed.contains('{') && trimmed.ends_with('}') {
                     break;
                 }
             }
         }
 
-        self.tokenizer
+        let decoded = self
+            .tokenizer
             .decode(&generated_ids, true)
-            .map_err(|e| CommanderError::TokenizerError(e.to_string()))
+            .map_err(|e| CommanderError::TokenizerError(e.to_string()))?;
+        // The prompt primes the reply with "{" (see the prompt format
+        // above); put it back so the reply is the complete JSON object.
+        Ok(format!("{{{}", decoded))
     }
 }
 

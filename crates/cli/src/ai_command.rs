@@ -137,8 +137,29 @@ pub fn answer_with_model(
     model: &mut dyn CommandModel,
     text: &str,
 ) -> Result<String, String> {
-    let raw = model.complete(COMMANDER_SYSTEM_PROMPT, text)?;
-    let cmd = parse_ai_response(&raw).ok_or_else(|| {
+    let debug = std::env::var_os("CHRONOS_DEBUG").is_some();
+    let mut raw = model.complete(COMMANDER_SYSTEM_PROMPT, text)?;
+    if debug {
+        eprintln!("[ai_command] raw reply: {:?}", truncate(&raw, 300));
+    }
+    let mut cmd = parse_ai_response(&raw);
+    if cmd.is_none() {
+        // Small models often answer the math directly in prose instead
+        // of emitting a command. One corrective retry with an explicit
+        // JSON-only instruction usually fixes that; anything still
+        // unusable after the retry falls through to the fallback.
+        let retry_prompt = format!(
+            "{}\nReply with ONLY one JSON object, no prose, like: \
+             {{\"action\":\"differentiate\",\"expr\":\"x^3\",\"var\":\"x\",\"confidence\":0.9}}",
+            text
+        );
+        raw = model.complete(COMMANDER_SYSTEM_PROMPT, &retry_prompt)?;
+        if debug {
+            eprintln!("[ai_command] raw retry reply: {:?}", truncate(&raw, 300));
+        }
+        cmd = parse_ai_response(&raw);
+    }
+    let cmd = cmd.ok_or_else(|| {
         format!(
             "the local model replied with something that isn't a usable command: {:?}",
             truncate(&raw, 160)
