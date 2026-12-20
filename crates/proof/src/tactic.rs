@@ -122,7 +122,7 @@ impl TacticInterpreter {
     fn create_state(&self) -> TacticState {
         // Start from the kernel's interner snapshot so that ExprIds created
         // by tactics and ExprIds the kernel checks live in one namespace.
-        let interner = (*self.kernel.interner()).clone();
+        let interner = (**self.kernel.interner()).clone();
         TacticState {
             goals: Vec::new(),
             hypotheses: IndexMap::new(),
