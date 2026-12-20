@@ -326,7 +326,8 @@ impl ChronosEngine {
     pub fn series(&mut self, expr_id: u32, variable: String, center: String, order: usize) -> CalculusResult {
         let id = ExprId::new(expr_id);
         let var = chronos_core::symbol::intern(&variable);
-        let center_expr = match parse_auto(&mut self.interner, &center) {
+        let interner = Arc::get_mut(&mut self.interner).unwrap();
+        let center_expr = match parse_auto(interner, &center) {
             Ok(e) => e,
             Err(e) => return CalculusResult {
                 success: false,
@@ -338,7 +339,6 @@ impl ChronosEngine {
             },
         };
 
-        let interner = Arc::get_mut(&mut self.interner).unwrap();
         let mut series = taylor_series(interner, id, var, center_expr, order);
         let poly = series.to_polynomial(interner);
 
