@@ -8,6 +8,24 @@ name: AI Commander smoke test
 
 on:
   workflow_dispatch:
+  # Manual dispatch only resolves workflows that exist on the default
+  # branch, so on this session branch the smoke test also runs on push
+  # (paths limited to what can affect the build/demo).
+  push:
+    branches: [arena/95f65134-chronos]
+    paths:
+      - '.github/workflows/ai-commander.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/cli/**'
+      - 'crates/neural/**'
+      - 'crates/core/**'
+      - 'crates/parser/**'
+      - 'crates/polynomial/**'
+      - 'crates/calculus/**'
+      - 'crates/proof/**'
+      - 'crates/simplify/**'
+      - 'scripts/download-ai-model.sh'
 
 jobs:
   commander:
