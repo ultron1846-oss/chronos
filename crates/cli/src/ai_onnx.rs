@@ -214,18 +214,13 @@ impl OnnxCommander {
             };
             let position_offset = if kv_mode { past_len } else { 0 };
 
-            let mut inputs: Vec<(
-                std::borrow::Cow<'_, str>,
-                ort::value::SessionInputValue<'_>,
-            )> = Vec::new();
-            inputs.push((
-                "input_ids".into(),
-                i64_tensor(&[1, seq_len], feed_ids)?.into(),
-            ));
-            inputs.push((
-                "attention_mask".into(),
-                i64_tensor(&[1, total_len], vec![1; total_len])?.into(),
-            ));
+            // Element type inferred from inputs! (its SessionInputValue
+            // type lives at a path we needn't name); dynamic entries
+            // (position_ids / past_key_values) are pushed below.
+            let mut inputs = ort::inputs![
+                "input_ids" => i64_tensor(&[1, seq_len], feed_ids)?,
+                "attention_mask" => i64_tensor(&[1, total_len], vec![1; total_len])?
+            ];
             if wants_position_ids {
                 let position_ids: Vec<i64> =
                     (position_offset..position_offset + seq_len)
