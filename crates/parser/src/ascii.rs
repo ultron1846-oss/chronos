@@ -69,7 +69,7 @@ impl AsciiParser {
                     // Fold negation into numeric literals (-3 stays Int(-3);
                     // --x cancels) rather than wrapping in Neg.
                     return Ok(match builder.interner().get(inner).clone() {
-                        Expr::Int(n) => builder.int(-n),
+                        Expr::Int(n) => builder.bigint(-n),
                         Expr::Rat(r) => builder.rat(-r),
                         Expr::Float(f) => builder.float(-f.0),
                         Expr::Neg(e) => e,
