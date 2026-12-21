@@ -1,0 +1,67 @@
+name: Workspace build and test
+
+# Manual only on the default branch (workflow_dispatch), plus a
+# paths-limited push trigger on this session branch (dispatch requires
+# the workflow to exist on the default branch). Collects errors from
+# EVERY build/test command in one run (set +e, failures accumulated),
+# teeing everything to ci-log.txt, which is published to the
+# arena-ci-logs branch for inspection from the dev sandbox (the
+# Actions log-download host is outside the sandbox egress allowlist).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/95f65134-chronos]
+    paths:
+      - '.github/workflows/workspace.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'tests/**'
+      - 'benches/**'
+
+permissions:
+  contents: write
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang (needed by ort/onxxruntime-sys and minisat)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+          clang --version | head -n 1
+          { rustc --version; cargo --version; } | tee ci-log.txt
+
+      - name: Build and test everything (collect all errors)
+        run: |
+          set +e
+          FAIL=0
+          run_step() {
+            echo "===== STEP: $* =====" | tee -a ci-log.txt
+            "$@" 2>&1 | tee -a ci-log.txt
+            code=${PIPESTATUS[0]}
+            echo "===== STEP EXIT $code: $* =====" | tee -a ci-log.txt
+            if [ "$code" -ne 0 ]; then FAIL=1; fi
+          }
+          run_step cargo build --workspace
+          run_step cargo test --workspace
+          run_step cargo build -p chronos-cli
+          run_step cargo test -p chronos-cli --features ai
+          run_step cargo build -p chronos-cli --features neural
+          run_step cargo build -p chronos-cli --features ai,neural
+          run_step cargo build -p chronos-neural --features onnx,commander
+          exit $FAIL
+
+      - name: Publish CI log to arena-ci-logs branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-log.txt
+          git commit -m "Workspace CI log (run ${GITHUB_RUN_ID})" || true
+          git push -f origin HEAD:arena-ci-logs
