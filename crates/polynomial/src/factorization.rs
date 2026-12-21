@@ -152,7 +152,7 @@ pub fn cantor_zassenhaus(_poly: &Polynomial, _prime: &BigInt) -> Vec<Polynomial>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::arithmetic::*;
+    use crate::arithmetic::*;
     use chronos_core::SymbolId;
 
     #[test]

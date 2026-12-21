@@ -280,7 +280,7 @@ pub fn rational_reconstruction(modular_results: &[Vec<Polynomial>], primes: &[Bi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::arithmetic::*;
+    use crate::arithmetic::*;
     use chronos_core::SymbolId;
 
     #[test]
