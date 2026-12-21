@@ -1511,7 +1511,7 @@ fn finance_answer(toks: &[String]) -> Option<String> {
                 };
                 let total = p * (1.0 + rate / 100.0 / freq).powf(freq * y);
                 return Some(format!(
-                    "Future value = {} \u{00d7} (1 + {}%/{})^{}^{} = {}.",
+                    "Future value = {} \u{00d7} (1 + {}%/{})^{} = {}.",
                     fmt_num(p),
                     fmt_num(rate),
                     fmt_num(freq),
@@ -3126,7 +3126,7 @@ mod tests {
     use super::*;
 
     fn wp(q: &str) -> Option<String> {
-        answer_word_problems(&q.to_lowercase())
+        answer_word_problems(&q.to_lowercase(), q)
     }
     fn wa(q: &str) -> Option<String> {
         answer_word_arithmetic(&q.to_lowercase())
