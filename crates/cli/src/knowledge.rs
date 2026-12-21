@@ -43,6 +43,15 @@ pub fn answer_general(lower: &str) -> Option<String> {
     if let Some(a) = phrase_fact_answer(lower) {
         return Some(a);
     }
+    if let Some(a) = currency_answer(lower) {
+        return Some(a);
+    }
+    if let Some(a) = language_answer(lower) {
+        return Some(a);
+    }
+    if let Some(a) = constants_answer(lower) {
+        return Some(a);
+    }
     definition_answer(lower)
 }
 
@@ -319,49 +328,63 @@ fn capital_answer(lower: &str) -> Option<String> {
 // Chemical elements: symbol and atomic number
 // ---------------------------------------------------------------------------
 
-const ELEMENTS: &[(&str, &str, u32)] = &[
-    ("hydrogen", "H", 1),
-    ("helium", "He", 2),
-    ("lithium", "Li", 3),
-    ("beryllium", "Be", 4),
-    ("boron", "B", 5),
-    ("carbon", "C", 6),
-    ("nitrogen", "N", 7),
-    ("oxygen", "O", 8),
-    ("fluorine", "F", 9),
-    ("neon", "Ne", 10),
-    ("sodium", "Na", 11),
-    ("magnesium", "Mg", 12),
-    ("aluminium", "Al", 13),
-    ("aluminum", "Al", 13),
-    ("silicon", "Si", 14),
-    ("phosphorus", "P", 15),
-    ("sulfur", "S", 16),
-    ("sulphur", "S", 16),
-    ("chlorine", "Cl", 17),
-    ("argon", "Ar", 18),
-    ("potassium", "K", 19),
-    ("calcium", "Ca", 20),
-    ("iron", "Fe", 26),
-    ("nickel", "Ni", 28),
-    ("copper", "Cu", 29),
-    ("zinc", "Zn", 30),
-    ("silver", "Ag", 47),
-    ("tin", "Sn", 50),
-    ("iodine", "I", 53),
-    ("gold", "Au", 79),
-    ("mercury", "Hg", 80),
-    ("lead", "Pb", 82),
-    ("uranium", "U", 92),
+const ELEMENTS: &[(&str, &str, u32, f64)] = &[
+    ("hydrogen", "H", 1, 1.008),
+    ("helium", "He", 2, 4.003),
+    ("lithium", "Li", 3, 6.94),
+    ("beryllium", "Be", 4, 9.012),
+    ("boron", "B", 5, 10.81),
+    ("carbon", "C", 6, 12.011),
+    ("nitrogen", "N", 7, 14.007),
+    ("oxygen", "O", 8, 15.999),
+    ("fluorine", "F", 9, 18.998),
+    ("neon", "Ne", 10, 20.180),
+    ("sodium", "Na", 11, 22.990),
+    ("magnesium", "Mg", 12, 24.305),
+    ("aluminium", "Al", 13, 26.982),
+    ("aluminum", "Al", 13, 26.982),
+    ("silicon", "Si", 14, 28.085),
+    ("phosphorus", "P", 15, 30.974),
+    ("sulfur", "S", 16, 32.06),
+    ("sulphur", "S", 16, 32.06),
+    ("chlorine", "Cl", 17, 35.45),
+    ("argon", "Ar", 18, 39.948),
+    ("potassium", "K", 19, 39.098),
+    ("calcium", "Ca", 20, 40.078),
+    ("iron", "Fe", 26, 55.845),
+    ("nickel", "Ni", 28, 58.693),
+    ("copper", "Cu", 29, 63.546),
+    ("zinc", "Zn", 30, 65.38),
+    ("silver", "Ag", 47, 107.868),
+    ("tin", "Sn", 50, 118.71),
+    ("iodine", "I", 53, 126.904),
+    ("gold", "Au", 79, 196.967),
+    ("mercury", "Hg", 80, 200.592),
+    ("lead", "Pb", 82, 207.2),
+    ("uranium", "U", 92, 238.029),
 ];
 
 fn element_answer(lower: &str) -> Option<String> {
     let words = words_of(lower);
-    let by_name = |w: &str| ELEMENTS.iter().find(|(n, _, _)| *n == w);
+    let by_name = |w: &str| ELEMENTS.iter().find(|(n, _, _, _)| *n == w);
+
+    if lower.contains("atomic mass") || lower.contains("molar mass") {
+        for w in &words {
+            if let Some((name, sym, _, mass)) = by_name(w) {
+                return Some(format!(
+                    "The atomic mass of {} ({}) is about {} u.",
+                    title_case(name),
+                    sym,
+                    mass
+                ));
+            }
+        }
+        return None;
+    }
 
     if lower.contains("atomic number") {
         for w in &words {
-            if let Some((name, sym, num)) = by_name(w) {
+            if let Some((name, sym, num, _)) = by_name(w) {
                 return Some(format!(
                     "The atomic number of {} is {} (symbol {}).",
                     title_case(name),
@@ -377,7 +400,7 @@ fn element_answer(lower: &str) -> Option<String> {
     if lower.contains("symbol") || has_word(&words, "element") {
         // Name match wins.
         for w in &words {
-            if let Some((name, sym, num)) = by_name(w) {
+            if let Some((name, sym, num, _)) = by_name(w) {
                 return Some(format!(
                     "The chemical symbol for {} is {} (atomic number {}).",
                     title_case(name),
@@ -397,8 +420,8 @@ fn element_answer(lower: &str) -> Option<String> {
                 if STOP.contains(w) {
                     continue;
                 }
-                if let Some((name, sym, num)) =
-                    ELEMENTS.iter().find(|(_, s, _)| s.to_lowercase() == *w)
+                if let Some((name, sym, num, _)) =
+                    ELEMENTS.iter().find(|(_, s, _, _)| s.to_lowercase() == *w)
                 {
                     return Some(format!(
                         "{} is the symbol for {} (atomic number {}).",
@@ -781,6 +804,203 @@ fn phrase_fact_answer(lower: &str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
+// Currencies & languages: "currency of Japan", "language spoken in Brazil"
+// ---------------------------------------------------------------------------
+
+const CURRENCIES: &[(&str, &str)] = &[
+    ("united states", "the US dollar (USD)"),
+    ("united kingdom", "pound sterling (GBP)"),
+    ("south korea", "the South Korean won (KRW)"),
+    ("south africa", "the South African rand (ZAR)"),
+    ("new zealand", "the New Zealand dollar (NZD)"),
+    ("saudi arabia", "the Saudi riyal (SAR)"),
+    ("france", "the euro (EUR)"),
+    ("germany", "the euro (EUR)"),
+    ("italy", "the euro (EUR)"),
+    ("spain", "the euro (EUR)"),
+    ("netherlands", "the euro (EUR)"),
+    ("belgium", "the euro (EUR)"),
+    ("austria", "the euro (EUR)"),
+    ("portugal", "the euro (EUR)"),
+    ("ireland", "the euro (EUR)"),
+    ("greece", "the euro (EUR)"),
+    ("finland", "the euro (EUR)"),
+    ("england", "pound sterling (GBP)"),
+    ("america", "the US dollar (USD)"),
+    ("japan", "the Japanese yen (JPY)"),
+    ("china", "the Chinese yuan (CNY)"),
+    ("india", "the Indian rupee (INR)"),
+    ("switzerland", "the Swiss franc (CHF)"),
+    ("sweden", "the Swedish krona (SEK)"),
+    ("norway", "the Norwegian krone (NOK)"),
+    ("denmark", "the Danish krone (DKK)"),
+    ("poland", "the Polish złoty (PLN)"),
+    ("russia", "the Russian ruble (RUB)"),
+    ("canada", "the Canadian dollar (CAD)"),
+    ("australia", "the Australian dollar (AUD)"),
+    ("brazil", "the Brazilian real (BRL)"),
+    ("mexico", "the Mexican peso (MXN)"),
+    ("turkey", "the Turkish lira (TRY)"),
+    ("egypt", "the Egyptian pound (EGP)"),
+    ("nigeria", "the Nigerian naira (NGN)"),
+    ("kenya", "the Kenyan shilling (KES)"),
+    ("pakistan", "the Pakistani rupee (PKR)"),
+    ("bangladesh", "the Bangladeshi taka (BDT)"),
+    ("indonesia", "the Indonesian rupiah (IDR)"),
+    ("thailand", "the Thai baht (THB)"),
+    ("vietnam", "the Vietnamese đồng (VND)"),
+    ("philippines", "the Philippine peso (PHP)"),
+    ("malaysia", "the Malaysian ringgit (MYR)"),
+    ("singapore", "the Singapore dollar (SGD)"),
+    ("argentina", "the Argentine peso (ARS)"),
+    ("chile", "the Chilean peso (CLP)"),
+    ("colombia", "the Colombian peso (COP)"),
+    ("peru", "the Peruvian sol (PEN)"),
+    ("iran", "the Iranian rial (IRR)"),
+    ("iraq", "the Iraqi dinar (IQD)"),
+    ("israel", "the Israeli new shekel (ILS)"),
+];
+
+fn currency_answer(lower: &str) -> Option<String> {
+    if !lower.contains("currency") && !lower.contains("currencies") {
+        return None;
+    }
+    let words = words_of(lower);
+    for &(country, currency) in CURRENCIES {
+        let key: Vec<&str> = country.split(' ').collect();
+        if contains_seq(&words, &key) {
+            return Some(format!(
+                "The currency of {} is {}.",
+                title_case(country),
+                currency
+            ));
+        }
+    }
+    None
+}
+
+const COUNTRY_LANGUAGES: &[(&str, &str)] = &[
+    ("united states", "English"),
+    ("united kingdom", "English"),
+    ("south korea", "Korean"),
+    ("south africa", "11 official languages, including Zulu, Xhosa, and English"),
+    ("new zealand", "English (Māori is also official)"),
+    ("saudi arabia", "Arabic"),
+    ("sri lanka", "Sinhala and Tamil"),
+    ("czech republic", "Czech"),
+    ("france", "French"),
+    ("germany", "German"),
+    ("austria", "German"),
+    ("italy", "Italian"),
+    ("spain", "Spanish"),
+    ("mexico", "Spanish"),
+    ("argentina", "Spanish"),
+    ("chile", "Spanish"),
+    ("colombia", "Spanish"),
+    ("peru", "Spanish (Quechua is also official)"),
+    ("portugal", "Portuguese"),
+    ("brazil", "Portuguese"),
+    ("japan", "Japanese"),
+    ("china", "Mandarin Chinese"),
+    ("korea", "Korean"),
+    ("russia", "Russian"),
+    ("england", "English"),
+    ("america", "English"),
+    ("australia", "English"),
+    ("canada", "English and French"),
+    ("netherlands", "Dutch"),
+    ("sweden", "Swedish"),
+    ("norway", "Norwegian"),
+    ("denmark", "Danish"),
+    ("finland", "Finnish (Swedish is also official)"),
+    ("poland", "Polish"),
+    ("turkey", "Turkish"),
+    ("greece", "Greek"),
+    ("egypt", "Arabic"),
+    ("iran", "Persian (Farsi)"),
+    ("iraq", "Arabic"),
+    ("pakistan", "Urdu"),
+    ("india", "Hindi and English"),
+    ("bangladesh", "Bengali"),
+    ("indonesia", "Indonesian"),
+    ("thailand", "Thai"),
+    ("vietnam", "Vietnamese"),
+    ("philippines", "Filipino and English"),
+    ("malaysia", "Malay"),
+    ("mongolia", "Mongolian"),
+    ("nepal", "Nepali"),
+    ("myanmar", "Burmese"),
+    ("cambodia", "Khmer"),
+    ("laos", "Lao"),
+    ("ethiopia", "Amharic"),
+    ("kenya", "Swahili and English"),
+    ("nigeria", "English"),
+    ("hungary", "Hungarian"),
+    ("romania", "Romanian"),
+    ("bulgaria", "Bulgarian"),
+    ("croatia", "Croatian"),
+    ("ukraine", "Ukrainian"),
+    ("iceland", "Icelandic"),
+    ("ireland", "Irish and English"),
+    ("belgium", "Dutch, French, and German"),
+    ("switzerland", "German, French, Italian, and Romansh"),
+];
+
+fn language_answer(lower: &str) -> Option<String> {
+    if !lower.contains("language") && !lower.contains("spoken in") && !lower.contains("speak in") {
+        return None;
+    }
+    let words = words_of(lower);
+    for &(country, language) in COUNTRY_LANGUAGES {
+        let key: Vec<&str> = country.split(' ').collect();
+        if contains_seq(&words, &key) {
+            return Some(format!(
+                "The language commonly spoken in {} is {}.",
+                title_case(country),
+                language
+            ));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Physical constants: "what is the gravitational constant?"
+// ---------------------------------------------------------------------------
+
+const CONSTANTS: &[(&[&str], &str)] = &[
+    (&["reduced planck"], "ħ ≈ 1.055 × 10⁻³⁴ J·s"),
+    (&["planck constant", "planck's constant"], "h ≈ 6.626 × 10⁻³⁴ J·s"),
+    (&["gravitational constant"], "G ≈ 6.674 × 10⁻¹¹ N·m²/kg²"),
+    (&["boltzmann constant", "boltzmann's constant"], "k ≈ 1.381 × 10⁻²³ J/K"),
+    (&["avogadro"], "Nₐ ≈ 6.022 × 10²³ mol⁻¹"),
+    (&["rydberg constant"], "R ≈ 1.097 × 10⁷ m⁻¹"),
+    (&["electron charge", "elementary charge"], "≈ 1.602 × 10⁻¹⁹ coulombs"),
+    (&["atmospheric pressure"], "101,325 pascals (1 standard atmosphere)"),
+    (&["acceleration due to gravity", "gravitational acceleration"], "≈ 9.81 m/s²"),
+    (&["speed of sound"], "about 343 m/s in air at 20 °C"),
+    (&["value of pi"], "π ≈ 3.141592653589793"),
+    (&["value of e", "euler's number", "eulers number"], "e ≈ 2.718281828459045"),
+];
+
+fn constants_answer(lower: &str) -> Option<String> {
+    if !lower.contains("constant")
+        && !lower.contains("value of")
+        && !lower.contains("speed of sound")
+        && !lower.contains("atmospheric pressure")
+        && !lower.contains("acceleration due to gravity")
+    {
+        return None;
+    }
+    for (phrases, value) in CONSTANTS {
+        if let Some(p) = phrases.iter().find(|ph| lower.contains(**ph)) {
+            return Some(format!("{}: {}.", title_case(p), value));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
 // Simple definitions: "what is photosynthesis?", "define gravity"
 // The topic must match a key exactly (after stripping articles),
 // so math questions like "what is 2 + 2" never land here.
@@ -825,6 +1045,32 @@ const DEFINITIONS: &[(&str, &str)] = &[
     ("democracy", "Democracy is a system of government in which citizens exercise power — typically by voting to elect representatives."),
     ("inflation", "Inflation is a general rise in prices over time, which reduces the purchasing power of money."),
     ("volcanoes", "Volcanoes are openings in Earth's crust from which lava, ash, and gases can erupt."),
+    ("inertia", "Inertia is the tendency of an object to resist changes in its motion — a property of its mass."),
+    ("momentum", "Momentum is mass times velocity (p = mv): a measure of how much motion an object has."),
+    ("friction", "Friction is a force that opposes motion between surfaces in contact."),
+    ("velocity", "Velocity is speed in a particular direction — how fast an object's position changes."),
+    ("acceleration", "Acceleration is the rate of change of velocity over time, measured in m/s²."),
+    ("density", "Density is mass per unit volume (ρ = m/V) — how much matter is packed into a space."),
+    ("pressure", "Pressure is force applied per unit area (P = F/A), measured in pascals."),
+    ("entropy", "Entropy is a measure of disorder (or energy dispersal) in a system; the second law of thermodynamics says the universe's entropy tends to increase."),
+    ("chromosome", "A chromosome is a long DNA molecule carrying many genes; humans have 46 in most cells."),
+    ("gene", "A gene is a segment of DNA carrying instructions for building a protein (or functional RNA) and influencing a trait."),
+    ("protein", "Proteins are large molecules made of amino acids that perform most of a cell's jobs — enzymes, structure, transport, and more."),
+    ("virus", "A virus is genetic material in a protein coat that is not a living cell; it must infect a host cell to replicate."),
+    ("bacteria", "Bacteria are single-celled microorganisms; many are harmless or helpful, though some cause disease."),
+    ("fraction", "A fraction represents part of a whole, written as a numerator over a denominator, like 3/4."),
+    ("integer", "An integer is a whole number — positive, negative, or zero — with no fractional part."),
+    ("prime number", "A prime number is an integer greater than 1 whose only positive divisors are 1 and itself."),
+    ("rational number", "A rational number is any number that can be written as a fraction p/q of two integers (q ≠ 0)."),
+    ("diameter", "The diameter of a circle is a straight line through its centre from one side to the other — twice the radius."),
+    ("radius", "The radius of a circle is the distance from its centre to its edge."),
+    ("circumference", "The circumference of a circle is its perimeter: C = 2πr."),
+    ("perimeter", "The perimeter is the total distance around a shape's boundary."),
+    ("polygon", "A polygon is a closed shape with straight sides, like a triangle or a pentagon."),
+    ("angle", "An angle is the amount of turn between two lines meeting at a point, measured in degrees (or radians)."),
+    ("triangle", "A triangle is a polygon with three sides and three angles."),
+    ("parallel", "Parallel lines never meet and stay the same distance apart."),
+    ("perpendicular", "Perpendicular lines meet at a right angle (90°)."),
 ];
 
 fn definition_answer(lower: &str) -> Option<String> {
@@ -843,8 +1089,11 @@ fn definition_answer(lower: &str) -> Option<String> {
     let topic = topic?;
     let words = words_of(topic);
     let mut candidate = words.join(" ");
-    if let Some(stripped) = candidate.strip_prefix("the ") {
-        candidate = stripped.to_string();
+    for article in ["the ", "a ", "an "] {
+        if let Some(stripped) = candidate.strip_prefix(article) {
+            candidate = stripped.to_string();
+            break;
+        }
     }
     for (key, def) in DEFINITIONS {
         if candidate == *key {
@@ -936,6 +1185,22 @@ mod tests {
         assert!(a.contains("Heads") || a.contains("Tails"), "got: {a}");
         let a = ask("roll a die").unwrap();
         assert!(a.chars().any(|c| ('1'..='6').contains(&c)), "got: {a}");
+    }
+
+    #[test]
+    fn currency_language_constant_and_mass() {
+        let a = ask("what is the currency of japan").unwrap();
+        assert!(a.contains("yen"), "got: {a}");
+        let a = ask("what language is spoken in brazil").unwrap();
+        assert!(a.contains("Portuguese"), "got: {a}");
+        let a = ask("what is the gravitational constant").unwrap();
+        assert!(a.contains("6.674"), "got: {a}");
+        let a = ask("what is the atomic mass of gold").unwrap();
+        assert!(a.contains("196.967"), "got: {a}");
+        let a = ask("what is a prime number").unwrap();
+        assert!(a.contains("divisors"), "got: {a}");
+        let a = ask("what is inertia").unwrap();
+        assert!(a.contains("resist"), "got: {a}");
     }
 
     #[test]

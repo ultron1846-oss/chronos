@@ -1,0 +1,2264 @@
+//! Smarter worded problem-solving for the English layer.
+//!
+//! Two entry points, wired into `english::answer_question`:
+//! - `answer_word_problems` — keyword-triggered templates: date
+//!   arithmetic, value conversions, number theory (primes, gcd,
+//!   factorial, fibonacci, factors), statistics, combinatorics,
+//!   geometry formulas, finance (interest, discount, ratio),
+//!   motion/work problems, and sum/age algebra problems. Answers
+//!   include brief working steps. Runs early (after small talk),
+//!   before the date/time handler, so explicit-date questions
+//!   ("what weekday was 2026-12-25?") are not shadowed.
+//! - `answer_word_arithmetic` — a catch-all evaluator for chained
+//!   worded arithmetic ("two hundred plus fifty squared"). Runs
+//!   last, after the existing arithmetic handler, so it only sees
+//!   questions nothing else claimed.
+//!
+//! Everything is deterministic numeric computation (f64); any
+//! parse failure returns `None` and the caller falls through.
+
+use std::f64::consts::PI;
+
+// ---------------------------------------------------------------------------
+// Tokenising and number parsing (digits, decimals, English words, fractions)
+// ---------------------------------------------------------------------------
+
+/// Whitespace tokens, edge-trimmed of punctuation (internal
+/// `. , : % / -` kept so "2.5", "1,000", "2:3", "20%", "km/h",
+/// "2026-12-25", "-5" survive).
+fn tokens(s: &str) -> Vec<String> {
+    s.split_whitespace()
+        .map(|t| {
+            t.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, ':' | '%' | '/' | '-' | '!'))
+                .to_string()
+        })
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+fn has(toks: &[String], w: &str) -> bool {
+    toks.iter().any(|t| t == w)
+}
+
+fn unit_value(w: &str) -> Option<f64> {
+    Some(match w {
+        "zero" => 0.0,
+        "one" => 1.0,
+        "two" => 2.0,
+        "three" => 3.0,
+        "four" => 4.0,
+        "five" => 5.0,
+        "six" => 6.0,
+        "seven" => 7.0,
+        "eight" => 8.0,
+        "nine" => 9.0,
+        "ten" => 10.0,
+        "eleven" => 11.0,
+        "twelve" => 12.0,
+        "thirteen" => 13.0,
+        "fourteen" => 14.0,
+        "fifteen" => 15.0,
+        "sixteen" => 16.0,
+        "seventeen" => 17.0,
+        "eighteen" => 18.0,
+        "nineteen" => 19.0,
+        _ => return None,
+    })
+}
+
+fn tens_value(w: &str) -> Option<f64> {
+    Some(match w {
+        "twenty" => 20.0,
+        "thirty" => 30.0,
+        "forty" => 40.0,
+        "fifty" => 50.0,
+        "sixty" => 60.0,
+        "seventy" => 70.0,
+        "eighty" => 80.0,
+        "ninety" => 90.0,
+        _ => return None,
+    })
+}
+
+fn fraction_denominator(w: &str) -> Option<f64> {
+    Some(match w {
+        "half" | "halves" => 2.0,
+        "third" | "thirds" => 3.0,
+        "quarter" | "quarters" => 4.0,
+        "fifth" | "fifths" => 5.0,
+        "sixth" | "sixths" => 6.0,
+        "seventh" | "sevenths" => 7.0,
+        "eighth" | "eighths" => 8.0,
+        "ninth" | "ninths" => 9.0,
+        "tenth" | "tenths" => 10.0,
+        "hundredth" | "hundredths" => 100.0,
+        _ => return None,
+    })
+}
+
+/// Parse a digit token like "2.5", "1,000", "20%", "-5".
+/// Returns None for non-numeric tokens.
+fn parse_digit_token(t: &str) -> Option<f64> {
+    let cleaned: String = t.chars().filter(|c| *c != ',' && *c != '%').collect();
+    if cleaned.is_empty() || !cleaned.chars().next().map(|c| c.is_ascii_digit() || c == '-').unwrap_or(false) {
+        return None;
+    }
+    cleaned.parse::<f64>().ok()
+}
+
+fn is_number_start(t: &str) -> bool {
+    parse_digit_token(t).is_some()
+        || unit_value(t).is_some()
+        || tens_value(t).is_some()
+        || matches!(t, "hundred" | "thousand" | "million" | "half" | "halves")
+        || fraction_denominator(t).is_some()
+}
+
+/// Parse the maximal number starting at `toks[start]`.
+/// Returns (value, next_index). Handles digit tokens, English
+/// number words up to millions, "point" decimals, simple
+/// fractions ("three quarters"), and leading minus/negative.
+fn parse_number_at(toks: &[String], start: usize) -> Option<(f64, usize)> {
+    let mut i = start;
+    let mut neg = false;
+    if i < toks.len() && matches!(toks[i].as_str(), "minus" | "negative") {
+        // Only a sign if a number actually follows.
+        if i + 1 < toks.len() && is_number_start(&toks[i + 1]) {
+            neg = true;
+            i += 1;
+        }
+    }
+    if i >= toks.len() {
+        return None;
+    }
+
+    // Digit token (optionally followed by word decimal "point five").
+    if let Some(v) = parse_digit_token(&toks[i]) {
+        let mut value = v;
+        let mut j = i + 1;
+        if j < toks.len() && toks[j] == "point" {
+            if let Some((frac, k)) = parse_decimal_words(toks, j + 1) {
+                value += frac;
+                j = k;
+            }
+        }
+        return Some((if neg { -value } else { value }, j));
+    }
+
+    // "a hundred" / "a half" style: article as one before a scale/fraction.
+    let article_one = matches!(toks[i].as_str(), "a" | "an")
+        && i + 1 < toks.len()
+        && (matches!(toks[i + 1].as_str(), "hundred" | "thousand" | "million")
+            || fraction_denominator(&toks[i + 1]).is_some());
+
+    // Bare fraction word: "half" = 0.5.
+    if !article_one {
+        if let Some(den) = fraction_denominator(&toks[i]) {
+            if matches!(toks[i].as_str(), "half" | "halves") {
+                return Some((if neg { -0.5 } else { 0.5 }, i + 1));
+            }
+            let _ = den;
+        }
+    }
+
+    let mut total = 0.0f64;
+    let mut current = 0.0f64;
+    let mut seen = false;
+    let mut j = i;
+    if article_one {
+        current = 1.0;
+        seen = true;
+        j += 1;
+    }
+    while j < toks.len() {
+        let w = toks[j].as_str();
+        if let Some(v) = unit_value(w) {
+            current += v;
+            seen = true;
+            j += 1;
+        } else if let Some(v) = tens_value(w) {
+            current += v;
+            seen = true;
+            j += 1;
+        } else if w == "hundred" {
+            if !seen {
+                return None;
+            }
+            current = if current == 0.0 { 100.0 } else { current * 100.0 };
+            j += 1;
+        } else if w == "thousand" || w == "million" {
+            if !seen {
+                return None;
+            }
+            let scale = if w == "thousand" { 1_000.0 } else { 1_000_000.0 };
+            total += (if current == 0.0 { 1.0 } else { current }) * scale;
+            current = 0.0;
+            j += 1;
+        } else if w == "and" && seen {
+            j += 1; // filler inside a number: "two hundred and fifty"
+        } else {
+            break;
+        }
+    }
+    if !seen {
+        return None;
+    }
+    let mut value = total + current;
+
+    // Decimal point in words: "three point five".
+    if j < toks.len() && toks[j] == "point" {
+        if let Some((frac, k)) = parse_decimal_words(toks, j + 1) {
+            value += frac;
+            j = k;
+        }
+    }
+    // Fraction suffix: "three quarters" = 3 × 1/4.
+    if j < toks.len() {
+        if let Some(den) = fraction_denominator(&toks[j]) {
+            value *= 1.0 / den;
+            j += 1;
+        }
+    }
+    Some((if neg { -value } else { value }, j))
+}
+
+/// Parse ".digits" after the word "point": single-digit words or
+/// digit tokens ("five", "25", "five zero").
+fn parse_decimal_words(toks: &[String], start: usize) -> Option<(f64, usize)> {
+    let mut digits = String::new();
+    let mut j = start;
+    while j < toks.len() {
+        let w = toks[j].as_str();
+        if let Some(v) = unit_value(w) {
+            if v > 9.0 {
+                break;
+            }
+            digits.push_str(&(v as i64).to_string());
+            j += 1;
+        } else if let Some(v) = parse_digit_token(w) {
+            if v.fract() != 0.0 || v < 0.0 {
+                break;
+            }
+            digits.push_str(&(v as i64).to_string());
+            j += 1;
+        } else {
+            break;
+        }
+    }
+    if digits.is_empty() {
+        return None;
+    }
+    let frac: f64 = format!("0.{}", digits).parse().ok()?;
+    Some((frac, j))
+}
+
+/// First number at or after token `start`.
+fn next_number_from(toks: &[String], start: usize) -> Option<(f64, usize)> {
+    let mut i = start;
+    while i < toks.len() {
+        if let Some(r) = parse_number_at(toks, i) {
+            return Some(r);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Value of the first number following `keyword`.
+fn number_after(toks: &[String], keyword: &str) -> Option<f64> {
+    let idx = toks.iter().position(|t| t == keyword)?;
+    next_number_from(toks, idx + 1).map(|(v, _)| v)
+}
+
+/// All numbers appearing in the token stream, in order.
+fn all_numbers(toks: &[String]) -> Vec<f64> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        match parse_number_at(toks, i) {
+            Some((v, next)) => {
+                out.push(v);
+                i = next;
+            }
+            None => i += 1,
+        }
+    }
+    out
+}
+
+/// Numbers pairs as (end_index, value) — for "value ending right
+/// before token k" lookups (age problems).
+fn numbers_with_end(toks: &[String]) -> Vec<(usize, f64)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        match parse_number_at(toks, i) {
+            Some((v, next)) => {
+                out.push((next, v));
+                i = next;
+            }
+            None => i += 1,
+        }
+    }
+    out
+}
+
+fn as_int(x: f64) -> Option<i64> {
+    if x.fract() == 0.0 && x.abs() < 9.0e15 {
+        Some(x as i64)
+    } else {
+        None
+    }
+}
+
+/// Compact number formatting: integers plain, else up to 6dp trimmed.
+fn fmt_num(x: f64) -> String {
+    if !x.is_finite() {
+        return "a very large number".to_string();
+    }
+    if x.fract() == 0.0 && x.abs() < 1e15 {
+        return format!("{}", x as i64);
+    }
+    let mut s = format!("{:.6}", x);
+    while s.ends_with('0') {
+        s.pop();
+    }
+    if s.ends_with('.') {
+        s.pop();
+    }
+    if s == "-0" {
+        "0".to_string()
+    } else {
+        s
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Date arithmetic (Howard Hinnant's civil calendar algorithms)
+// ---------------------------------------------------------------------------
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+fn today_days() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| (d.as_secs() / 86400) as i64)
+        .unwrap_or(0)
+}
+
+const MONTHS: &[(&str, u32)] = &[
+    ("january", 1), ("february", 2), ("march", 3), ("april", 4), ("may", 5),
+    ("june", 6), ("july", 7), ("august", 8), ("september", 9), ("october", 10),
+    ("november", 11), ("december", 12),
+    ("jan", 1), ("feb", 2), ("mar", 3), ("apr", 4), ("jun", 6), ("jul", 7),
+    ("aug", 8), ("sep", 9), ("sept", 9), ("oct", 10), ("nov", 11), ("dec", 12),
+];
+
+fn month_number(w: &str) -> Option<u32> {
+    MONTHS.iter().find(|(n, _)| *n == w).map(|(_, m)| *m)
+}
+
+const MONTH_NAMES: &[&str] = &[
+    "", "January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December",
+];
+
+const WEEKDAYS: &[&str] = &[
+    "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+];
+
+fn weekday_name(days: i64) -> &'static str {
+    // Day 0 = 1970-01-01 = Thursday; with Sunday=0 offset +4.
+    let idx = (((days % 7) + 7) % 7 + 4) % 7;
+    WEEKDAYS[idx as usize]
+}
+
+/// Find explicit dates in the token stream: ISO "2026-12-25",
+/// "25 december 2026", or "december 25 2026".
+fn find_dates(toks: &[String]) -> Vec<(i64, u32, u32)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        let t = &toks[i];
+        // ISO date token.
+        let iso_parts: Vec<&str> = t.split('-').collect();
+        if iso_parts.len() == 3
+            && iso_parts[0].len() == 4
+            && iso_parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+        {
+            let y: i64 = iso_parts[0].parse().unwrap_or(0);
+            let m: u32 = iso_parts[1].parse().unwrap_or(0);
+            let d: u32 = iso_parts[2].parse().unwrap_or(0);
+            if (1..=12).contains(&m) && (1..=31).contains(&d) {
+                out.push((y, m, d));
+                i += 1;
+                continue;
+            }
+        }
+        // Month-name dates.
+        if let Some(m) = month_number(t) {
+            // "december 25 2026"
+            if i + 2 < toks.len() {
+                if let (Some((d, e1)), Some((y, _))) =
+                    (parse_number_at(toks, i + 1), parse_number_at(toks, i + 2))
+                {
+                    if e1 == i + 2 {
+                        if let (Some(d), Some(y)) = (as_int(d), as_int(y)) {
+                            if (1..=31).contains(&d) && (1000..=9999).contains(&y) {
+                                out.push((y, m, d as u32));
+                                i += 3;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+            // "25 december 2026" — month checked at i, day before.
+            if i >= 1 && i + 1 < toks.len() {
+                if let (Some((d, e0)), Some((y, _))) =
+                    (parse_number_at(toks, i - 1), parse_number_at(toks, i + 1))
+                {
+                    if e0 == i {
+                        if let (Some(d), Some(y)) = (as_int(d), as_int(y)) {
+                            if (1..=31).contains(&d) && (1000..=9999).contains(&y) {
+                                out.push((y, m, d as u32));
+                                i += 2;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn date_math_answer(toks: &[String]) -> Option<String> {
+    let dates = find_dates(toks);
+
+    if has(toks, "between") && dates.len() >= 2 {
+        let (y1, m1, d1) = dates[0];
+        let (y2, m2, d2) = dates[1];
+        let diff = (days_from_civil(y2, m2 as i64, d2 as i64)
+            - days_from_civil(y1, m1 as i64, d1 as i64))
+            .abs();
+        return Some(format!(
+            "There are {} days between {} {} {} and {} {} {}.",
+            diff,
+            d1,
+            MONTH_NAMES[m1 as usize],
+            y1,
+            d2,
+            MONTH_NAMES[m2 as usize],
+            y2
+        ));
+    }
+
+    let wants_weekday = has(toks, "weekday")
+        || (has(toks, "day") && has(toks, "week"))
+        || toks.iter().any(|t| t == "weekday");
+    if wants_weekday && !dates.is_empty() {
+        let (y, m, d) = dates[0];
+        let days = days_from_civil(y, m as i64, d as i64);
+        return Some(format!(
+            "{} {} {} was a {}.",
+            d,
+            MONTH_NAMES[m as usize],
+            y,
+            weekday_name(days)
+        ));
+    }
+
+    // "100 days from today" / "in 100 days" / "100 days ago".
+    if has(toks, "today") || has(toks, "now") {
+        if let Some(n) = number_after(toks, "in").filter(|_| has(toks, "in")) {
+            if has(toks, "days") || has(toks, "day") {
+                let (y, m, d) = civil_from_days(today_days() + n as i64);
+                return Some(format!(
+                    "{} days from today is {} {}, {} (a {}).",
+                    fmt_num(n),
+                    d,
+                    MONTH_NAMES[m as usize],
+                    y,
+                    weekday_name(today_days() + n as i64)
+                ));
+            }
+        }
+        if has(toks, "ago") {
+            if let Some(n) = all_numbers(toks).into_iter().find(|v| as_int(*v).is_some()) {
+                let (y, m, d) = civil_from_days(today_days() - n as i64);
+                return Some(format!(
+                    "{} days ago was {} {}, {} (a {}).",
+                    fmt_num(n),
+                    d,
+                    MONTH_NAMES[m as usize],
+                    y,
+                    weekday_name(today_days() - n as i64)
+                ));
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Unit conversions with values: "convert 5 miles to kilometres"
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq)]
+enum Dim {
+    Length,
+    Mass,
+    Time,
+    Volume,
+    Temperature,
+}
+
+struct UnitDef {
+    words: &'static [&'static str],
+    dim: Dim,
+    /// Factor to the dimension's base unit (m, kg, s, L); unused for temperature.
+    factor: f64,
+}
+
+const UNITS: &[UnitDef] = &[
+    // Length (metres)
+    UnitDef { words: &["meters", "meter", "metres", "metre", "m"], dim: Dim::Length, factor: 1.0 },
+    UnitDef { words: &["kilometers", "kilometres", "kilometer", "kilometre", "km"], dim: Dim::Length, factor: 1000.0 },
+    UnitDef { words: &["centimeters", "centimetres", "centimeter", "centimetre", "cm"], dim: Dim::Length, factor: 0.01 },
+    UnitDef { words: &["millimeters", "millimetres", "millimeter", "millimetre", "mm"], dim: Dim::Length, factor: 0.001 },
+    UnitDef { words: &["miles", "mile"], dim: Dim::Length, factor: 1609.344 },
+    UnitDef { words: &["yards", "yard"], dim: Dim::Length, factor: 0.9144 },
+    UnitDef { words: &["feet", "foot", "ft"], dim: Dim::Length, factor: 0.3048 },
+    UnitDef { words: &["inches", "inch", "in"], dim: Dim::Length, factor: 0.0254 },
+    // Mass (kilograms)
+    UnitDef { words: &["kilograms", "kilogram", "kilogrammes", "kg"], dim: Dim::Mass, factor: 1.0 },
+    UnitDef { words: &["grams", "gram", "grammes", "g"], dim: Dim::Mass, factor: 0.001 },
+    UnitDef { words: &["pounds", "pound", "lbs", "lb"], dim: Dim::Mass, factor: 0.45359237 },
+    UnitDef { words: &["ounces", "ounce", "oz"], dim: Dim::Mass, factor: 0.028349523125 },
+    UnitDef { words: &["tons", "tonne", "tonnes", "ton"], dim: Dim::Mass, factor: 1000.0 },
+    // Time (seconds)
+    UnitDef { words: &["seconds", "second", "sec", "secs", "s"], dim: Dim::Time, factor: 1.0 },
+    UnitDef { words: &["minutes", "minute", "mins", "min"], dim: Dim::Time, factor: 60.0 },
+    UnitDef { words: &["hours", "hour", "hrs", "hr", "h"], dim: Dim::Time, factor: 3600.0 },
+    UnitDef { words: &["days", "day"], dim: Dim::Time, factor: 86400.0 },
+    UnitDef { words: &["weeks", "week"], dim: Dim::Time, factor: 604800.0 },
+    // Volume (litres)
+    UnitDef { words: &["liters", "litres", "liter", "litre", "l"], dim: Dim::Volume, factor: 1.0 },
+    UnitDef { words: &["milliliters", "millilitres", "milliliter", "millilitre", "ml"], dim: Dim::Volume, factor: 0.001 },
+    UnitDef { words: &["gallons", "gallon"], dim: Dim::Volume, factor: 3.785411784 },
+    UnitDef { words: &["pints", "pint"], dim: Dim::Volume, factor: 0.473176473 },
+    UnitDef { words: &["cups", "cup"], dim: Dim::Volume, factor: 0.2365882365 },
+    // Temperature (special-cased)
+    UnitDef { words: &["celsius", "centigrade"], dim: Dim::Temperature, factor: 0.0 },
+    UnitDef { words: &["fahrenheit"], dim: Dim::Temperature, factor: 0.0 },
+    UnitDef { words: &["kelvin"], dim: Dim::Temperature, factor: 0.0 },
+];
+
+fn find_unit(toks: &[String], w: &str) -> Option<&'static UnitDef> {
+    UNITS.iter().find(|u| u.words.contains(&w))
+}
+
+fn unit_at(toks: &[String], i: usize) -> Option<&'static UnitDef> {
+    if i < toks.len() {
+        // Skip an optional "degrees" before a temperature word.
+        if toks[i] == "degrees" && i + 1 < toks.len() {
+            return find_unit(toks, &toks[i + 1]);
+        }
+        find_unit(toks, &toks[i])
+    } else {
+        None
+    }
+}
+
+fn convert_temperature(v: f64, from: &str, to: &str) -> f64 {
+    let kelvin = match from {
+        "kelvin" => v,
+        "celsius" | "centigrade" => v + 273.15,
+        _ => (v - 32.0) * 5.0 / 9.0 + 273.15, // fahrenheit
+    };
+    match to {
+        "kelvin" => kelvin,
+        "celsius" | "centigrade" => kelvin - 273.15,
+        _ => (kelvin - 273.15) * 9.0 / 5.0 + 32.0,
+    }
+}
+
+fn conversion_value_answer(toks: &[String]) -> Option<String> {
+    let wants_convert = has(toks, "convert") || has(toks, "conversion");
+    // Find: <number> <unitA> (to|in) <unitB>
+    let mut i = 0;
+    while i < toks.len() {
+        let (value, next) = match parse_number_at(toks, i) {
+            Some(r) => r,
+            None => {
+                i += 1;
+                continue;
+            }
+        };
+        let ua = unit_at(toks, next);
+        if let Some(ua) = ua {
+            let mut j = next;
+            if toks[j] == "degrees" {
+                j += 1;
+            }
+            j += 1; // step over the source unit word itself
+            if j < toks.len() && (toks[j] == "to" || toks[j] == "in" || toks[j] == "into") {
+                if let Some(ub) = unit_at(toks, j + 1) {
+                    let name_a = if ua.dim == Dim::Temperature {
+                        toks[j - 1].clone()
+                    } else {
+                        toks[next].clone()
+                    };
+                    let result = if ua.dim == Dim::Temperature && ub.dim == Dim::Temperature {
+                        let to_word = if toks[j + 1] == "degrees" {
+                            toks[j + 2].clone()
+                        } else {
+                            toks[j + 1].clone()
+                        };
+                        convert_temperature(value, &name_a, &to_word)
+                    } else if ua.dim == ub.dim {
+                        value * ua.factor / ub.factor
+                    } else {
+                        return Some(format!(
+                            "I can't convert {} to {} — they're different kinds of units.",
+                            toks[next], toks[j + 1]
+                        ));
+                    };
+                    let to_name = if toks[j + 1] == "degrees" {
+                        toks[j + 2].clone()
+                    } else {
+                        toks[j + 1].clone()
+                    };
+                    return Some(format!(
+                        "{} {} = {} {}.",
+                        fmt_num(value),
+                        toks[next],
+                        fmt_num(result),
+                        to_name
+                    ));
+                }
+            }
+        }
+        if !wants_convert && ua.is_none() {
+            // Keep scanning for a conversion pattern even without
+            // the word "convert" ("5 miles in kilometres").
+        }
+        i = next.max(i + 1);
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Number theory: primes, gcd/lcm, factorial, fibonacci, factors
+// ---------------------------------------------------------------------------
+
+fn is_prime(n: u64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    if n % 2 == 0 {
+        return n == 2;
+    }
+    let mut d = 3u64;
+    while d.saturating_mul(d) <= n {
+        if n % d == 0 {
+            return false;
+        }
+        d += 2;
+    }
+    true
+}
+
+fn smallest_factor(n: u64) -> Option<u64> {
+    if n < 2 {
+        return None;
+    }
+    if n % 2 == 0 {
+        return Some(2);
+    }
+    let mut d = 3u64;
+    while d.saturating_mul(d) <= n {
+        if n % d == 0 {
+            return Some(d);
+        }
+        d += 2;
+    }
+    None
+}
+
+fn gcd_i64(a: i64, b: i64) -> i64 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b != 0 {
+        let t = b;
+        b = a % b;
+        a = t;
+    }
+    a
+}
+
+fn int_numbers(toks: &[String]) -> Vec<i64> {
+    all_numbers(toks).iter().filter_map(|v| as_int(*v)).collect()
+}
+
+fn number_theory_answer(toks: &[String]) -> Option<String> {
+    let text_has = |w: &str| has(toks, w);
+
+    // Factorial: "factorial of 10", "10 factorial", "10!"
+    let bang = toks
+        .iter()
+        .find_map(|t| t.strip_suffix('!'))
+        .and_then(parse_digit_token);
+    if text_has("factorial") || bang.is_some() {
+        let n = bang.or_else(|| number_after(toks, "of")).or_else(|| {
+            all_numbers(toks).into_iter().find(|v| as_int(*v).is_some())
+        })?;
+        let n = as_int(n)?;
+        if !(0..=170).contains(&n) {
+            return Some("That factorial is too large for me to compute exactly.".to_string());
+        }
+        if n <= 34 {
+            let mut acc: u128 = 1;
+            for k in 2..=n as u128 {
+                acc *= k;
+            }
+            return Some(format!("{}! = {}", n, acc));
+        }
+        let mut acc = 1.0f64;
+        for k in 2..=n {
+            acc *= k as f64;
+        }
+        return Some(format!("{}! ≈ {:.6e}", n, acc));
+    }
+
+    // Fibonacci.
+    if text_has("fibonacci") {
+        let n = number_after(toks, "fibonacci")
+            .or_else(|| all_numbers(toks).into_iter().next())?;
+        let n = as_int(n)?;
+        if !(0..=180).contains(&n) {
+            return Some("That index is too large for an exact Fibonacci number.".to_string());
+        }
+        let (mut a, mut b): (u128, u128) = (0, 1);
+        for _ in 0..n {
+            let c = a + b;
+            a = b;
+            b = c;
+        }
+        return Some(format!(
+            "Fibonacci({}) = {} (with F(0) = 0, F(1) = 1).",
+            n, a
+        ));
+    }
+
+    // Factors list.
+    if text_has("factors") || text_has("factorise") || text_has("factorize") {
+        let n = number_after(toks, "of").or_else(|| all_numbers(toks).into_iter().next())?;
+        let n = as_int(n)?;
+        if n <= 0 {
+            return None;
+        }
+        let mut divs = Vec::new();
+        let mut d = 1i64;
+        while d.saturating_mul(d) <= n {
+            if n % d == 0 {
+                divs.push(d);
+                if d != n / d {
+                    divs.push(n / d);
+                }
+            }
+            d += 1;
+        }
+        divs.sort_unstable();
+        let list: Vec<String> = divs.iter().map(|v| v.to_string()).collect();
+        return Some(format!(
+            "The factors of {} are: {}.",
+            n,
+            list.join(", ")
+        ));
+    }
+
+    // GCD / LCM.
+    if text_has("gcd")
+        || text_has("greatest") && text_has("divisor")
+        || text_has("highest") && text_has("factor")
+    {
+        let ns = int_numbers(toks);
+        if ns.len() >= 2 {
+            let g = gcd_i64(ns[0], ns[1]);
+            return Some(format!("gcd({}, {}) = {}.", ns[0], ns[1], g));
+        }
+        return None;
+    }
+    if text_has("lcm") || (text_has("least") && text_has("multiple")) {
+        let ns = int_numbers(toks);
+        if ns.len() >= 2 && ns[0] != 0 && ns[1] != 0 {
+            let g = gcd_i64(ns[0], ns[1]) as i128;
+            let l = (ns[0] as i128 / g * ns[1] as i128).abs();
+            return Some(format!("lcm({}, {}) = {}.", ns[0], ns[1], l));
+        }
+        return None;
+    }
+
+    // Primes.
+    if text_has("prime") {
+        // next / previous prime
+        if text_has("next") || text_has("after") {
+            if let Some(n) = all_numbers(toks).into_iter().find_map(|v| as_int(v).filter(|x| *x >= 0)) {
+                let mut c = (n as u64) + 1;
+                while !is_prime(c) {
+                    c += 1;
+                }
+                return Some(format!("The next prime after {} is {}.", n, c));
+            }
+        }
+        if text_has("previous") || text_has("before") {
+            if let Some(n) = all_numbers(toks).into_iter().find_map(|v| as_int(v).filter(|x| *x > 2)) {
+                let mut c = (n as u64) - 1;
+                while !is_prime(c) {
+                    c -= 1;
+                }
+                return Some(format!("The previous prime before {} is {}.", n, c));
+            }
+        }
+        // nth prime: "5th prime", "the 5th prime number is"
+        for t in toks {
+            let digits: String = t.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if !digits.is_empty()
+                && digits.len() < t.len()
+                && matches!(&t[digits.len()..], "st" | "nd" | "rd" | "th")
+            {
+                if let Ok(n) = digits.parse::<u64>() {
+                    if (1..=100_000).contains(&n) {
+                        let mut count = 0u64;
+                        let mut c = 2u64;
+                        while count < n {
+                            if is_prime(c) {
+                                count += 1;
+                                if count == n {
+                                    break;
+                                }
+                            }
+                            c += 1;
+                        }
+                        return Some(format!("The {}th prime number is {}.", n, c));
+                    }
+                }
+            }
+        }
+        // is N prime?
+        if let Some(n) = all_numbers(toks).into_iter().find_map(|v| as_int(v).filter(|x| *x >= 0)) {
+            let nu = n as u64;
+            if is_prime(nu) {
+                return Some(format!("{} is a prime number.", n));
+            }
+            return Some(match smallest_factor(nu) {
+                Some(f) => format!(
+                    "{} is not prime ({} × {} = {}).",
+                    n,
+                    f,
+                    nu / f,
+                    nu
+                ),
+                None => format!("{} is not prime.", n),
+            });
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Statistics: mean / median / mode / range / standard deviation
+// ---------------------------------------------------------------------------
+
+fn statistics_answer(toks: &[String]) -> Option<String> {
+    let kind = ["mean", "median", "mode", "range", "variance"]
+        .iter()
+        .find(|k| has(toks, k))
+        .copied()
+        .or_else(|| {
+            if has(toks, "standard") && has(toks, "deviation") {
+                Some("standard deviation")
+            } else {
+                None
+            }
+        })?;
+    if !has(toks, "of") && kind != "standard deviation" {
+        return None;
+    }
+    let mut data = all_numbers(toks);
+    if data.is_empty() {
+        return None;
+    }
+    data.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let n = data.len() as f64;
+    let mean = data.iter().sum::<f64>() / n;
+    let result = match kind {
+        "mean" => format!("The mean is {}.", fmt_num(mean)),
+        "median" => {
+            let mid = data.len() / 2;
+            let med = if data.len() % 2 == 1 {
+                data[mid]
+            } else {
+                (data[mid - 1] + data[mid]) / 2.0
+            };
+            format!("The median is {}.", fmt_num(med))
+        }
+        "mode" => {
+            let mut best: Vec<f64> = Vec::new();
+            let mut best_count = 0usize;
+            let mut i = 0;
+            while i < data.len() {
+                let mut j = i + 1;
+                while j < data.len() && data[j] == data[i] {
+                    j += 1;
+                }
+                let count = j - i;
+                if count > best_count {
+                    best_count = count;
+                    best = vec![data[i]];
+                } else if count == best_count {
+                    best.push(data[i]);
+                }
+                i = j;
+            }
+            if best_count <= 1 {
+                "There is no mode (every value occurs once).".to_string()
+            } else {
+                let list: Vec<String> = best.iter().map(|v| fmt_num(*v)).collect();
+                format!("The mode is {} (occurs {} times).", list.join(", "), best_count)
+            }
+        }
+        "range" => format!(
+            "The range is {} (from {} to {}).",
+            fmt_num(data.last().unwrap() - data.first().unwrap()),
+            fmt_num(*data.first().unwrap()),
+            fmt_num(*data.last().unwrap())
+        ),
+        "variance" => {
+            let var = data.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
+            format!("The (population) variance is {}.", fmt_num(var))
+        }
+        _ => {
+            let var = data.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
+            format!(
+                "The (population) standard deviation is {}.",
+                fmt_num(var.sqrt())
+            )
+        }
+    };
+    Some(result)
+}
+
+// ---------------------------------------------------------------------------
+// Combinatorics & simple probability
+// ---------------------------------------------------------------------------
+
+fn choose_count(n: i64, k: i64) -> Option<String> {
+    if k < 0 || k > n || n < 0 || n > 1000 {
+        return None;
+    }
+    let k = k.min(n - k);
+    let mut acc: u128 = 1;
+    for i in 0..k {
+        acc = acc.checked_mul((n - i) as u128)? / (i as u128 + 1);
+    }
+    Some(acc.to_string())
+}
+
+fn permute_count(n: i64, k: i64) -> Option<String> {
+    if k < 0 || k > n || n < 0 || n > 1000 {
+        return None;
+    }
+    let mut acc: u128 = 1;
+    for i in 0..k {
+        acc = acc.checked_mul((n - i) as u128)?;
+    }
+    Some(acc.to_string())
+}
+
+/// Parse "<k> from <n>" patterns after a keyword, or "<n> ..." fallback.
+fn from_pattern(toks: &[String], keyword: &str) -> Option<(i64, i64)> {
+    let idx = toks.iter().position(|t| t == keyword)?;
+    let mut nums: Vec<(usize, i64)> = Vec::new(); // (end_idx, value)
+    let mut i = idx + 1;
+    while i < toks.len() && nums.len() < 2 {
+        match parse_number_at(toks, i) {
+            Some((v, next)) => {
+                if let Some(iv) = as_int(v) {
+                    nums.push((next, iv));
+                }
+                i = next;
+            }
+            None => {
+                // After the first number, only "from" may intervene.
+                if !nums.is_empty() && toks[i] != "from" {
+                    break;
+                }
+                i += 1;
+            }
+        }
+    }
+    if nums.len() < 2 {
+        return None;
+    }
+    // Only the "choose k from n" form: token after first number is "from".
+    let after_first = nums[0].0;
+    if after_first < toks.len() && toks[after_first] == "from" {
+        Some((nums[0].1, nums[1].1))
+    } else {
+        None
+    }
+}
+
+fn combinatorics_answer(toks: &[String]) -> Option<String> {
+    // Probability of heads / dice roll.
+    if has(toks, "probability") {
+        if has(toks, "heads") {
+            let k = number_after(toks, "of")
+                .filter(|_| has(toks, "two") || has(toks, "three"))
+                .and_then(|_| {
+                    all_numbers(toks)
+                        .into_iter()
+                        .find(|v| as_int(*v).map(|x| (1..=20).contains(&x)).unwrap_or(false))
+                })
+                .unwrap_or(1.0);
+            let p = 0.5f64.powf(k);
+            return Some(format!(
+                "The probability is {} ({}).",
+                fmt_num(p),
+                if k == 1.0 { "1/2".to_string() } else { format!("(1/2)^{}", fmt_num(k)) }
+            ));
+        }
+        if has(toks, "rolling") || has(toks, "roll") {
+            if let Some(faces) = number_after(toks, "rolling").or_else(|| number_after(toks, "roll")) {
+                if let Some(f) = as_int(faces).filter(|x| *x >= 2) {
+                    return Some(format!(
+                        "The probability is 1/{} ({}).",
+                        f,
+                        fmt_num(1.0 / f as f64)
+                    ));
+                }
+            }
+        }
+    }
+
+    if has(toks, "choose") || has(toks, "combination") || has(toks, "combinations") {
+        let kw = if has(toks, "choose") { "choose" } else { "combination" };
+        let kw = if toks.iter().any(|t| t == kw) { kw } else { "combinations" };
+        if let Some((k, n)) = from_pattern(toks, kw) {
+            if let Some(c) = choose_count(n, k) {
+                return Some(format!("C({}, {}) = {}.", n, k, c));
+            }
+        }
+        return None;
+    }
+
+    if has(toks, "permute") || has(toks, "permutation") || has(toks, "permutations")
+        || has(toks, "arrange") || has(toks, "arrangements")
+    {
+        let kw = ["permutations", "permutation", "permute", "arrangements", "arrange"]
+            .iter()
+            .find(|k| has(toks, k))
+            .copied()?;
+        // "permutations of 5" → k = n.
+        if kw.starts_with("permutation") && !has(toks, "from") {
+            if let Some(n) = number_after(toks, "of").and_then(as_int) {
+                if let Some(p) = permute_count(n, n) {
+                    return Some(format!("{}! = {}.", n, p));
+                }
+            }
+        }
+        if let Some((k, n)) = from_pattern(toks, kw) {
+            if let Some(p) = permute_count(n, k) {
+                return Some(format!("P({}, {}) = {}.", n, k, p));
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Geometry formulas with values
+// ---------------------------------------------------------------------------
+
+fn geometry_answer(toks: &[String]) -> Option<String> {
+    let radius = number_after(toks, "radius").or_else(|| {
+        number_after(toks, "diameter").map(|d| d / 2.0)
+    });
+
+    if has(toks, "circle") && radius.is_some() {
+        let r = radius.unwrap();
+        if has(toks, "circumference") {
+            return Some(format!(
+                "Circumference = 2πr = 2 × π × {} ≈ {}.",
+                fmt_num(r),
+                fmt_num(2.0 * PI * r)
+            ));
+        }
+        if has(toks, "area") {
+            return Some(format!(
+                "Area = πr² = π × {}² ≈ {}.",
+                fmt_num(r),
+                fmt_num(PI * r * r)
+            ));
+        }
+    }
+
+    if has(toks, "sphere") && has(toks, "volume") {
+        if let Some(r) = radius {
+            return Some(format!(
+                "Volume = (4/3)πr³ = (4/3) × π × {}³ ≈ {}.",
+                fmt_num(r),
+                fmt_num(4.0 / 3.0 * PI * r.powi(3))
+            ));
+        }
+    }
+
+    if has(toks, "cylinder") && has(toks, "volume") {
+        if let (Some(r), Some(h)) = (radius, number_after(toks, "height")) {
+            return Some(format!(
+                "Volume = πr²h = π × {}² × {} ≈ {}.",
+                fmt_num(r),
+                fmt_num(h),
+                fmt_num(PI * r * r * h)
+            ));
+        }
+    }
+
+    if has(toks, "cube") && has(toks, "volume") {
+        let s = number_after(toks, "side").or_else(|| all_numbers(toks).into_iter().next())?;
+        return Some(format!(
+            "Volume = s³ = {}³ = {}.",
+            fmt_num(s),
+            fmt_num(s.powi(3))
+        ));
+    }
+
+    if (has(toks, "cuboid") || has(toks, "box")) && has(toks, "volume") {
+        if let (Some(l), Some(w), Some(h)) = (
+            number_after(toks, "length"),
+            number_after(toks, "width"),
+            number_after(toks, "height"),
+        ) {
+            return Some(format!(
+                "Volume = l × w × h = {} × {} × {} = {}.",
+                fmt_num(l),
+                fmt_num(w),
+                fmt_num(h),
+                fmt_num(l * w * h)
+            ));
+        }
+    }
+
+    if has(toks, "triangle") && has(toks, "area") {
+        if let (Some(b), Some(h)) = (number_after(toks, "base"), number_after(toks, "height")) {
+            return Some(format!(
+                "Area = (base × height) / 2 = {} × {} / 2 = {}.",
+                fmt_num(b),
+                fmt_num(h),
+                fmt_num(b * h / 2.0)
+            ));
+        }
+    }
+
+    if has(toks, "rectangle") {
+        let l = number_after(toks, "length");
+        let w = number_after(toks, "width");
+        if let (Some(l), Some(w)) = (l, w) {
+            if has(toks, "perimeter") {
+                return Some(format!(
+                    "Perimeter = 2 × ({} + {}) = {}.",
+                    fmt_num(l),
+                    fmt_num(w),
+                    fmt_num(2.0 * (l + w))
+                ));
+            }
+            if has(toks, "area") {
+                return Some(format!(
+                    "Area = {} × {} = {}.",
+                    fmt_num(l),
+                    fmt_num(w),
+                    fmt_num(l * w)
+                ));
+            }
+        }
+    }
+
+    if has(toks, "square") {
+        if let Some(s) = number_after(toks, "side").or_else(|| {
+            if has(toks, "side") { None } else { all_numbers(toks).into_iter().next() }
+        }) {
+            if has(toks, "perimeter") {
+                return Some(format!(
+                    "Perimeter = 4 × {} = {}.",
+                    fmt_num(s),
+                    fmt_num(4.0 * s)
+                ));
+            }
+            if has(toks, "area") {
+                return Some(format!("Area = {}² = {}.", fmt_num(s), fmt_num(s * s)));
+            }
+        }
+    }
+
+    if has(toks, "hypotenuse") {
+        let ns = all_numbers(toks);
+        if ns.len() >= 2 {
+            let h = (ns[0] * ns[0] + ns[1] * ns[1]).sqrt();
+            return Some(format!(
+                "By Pythagoras: {}² + {}² = {} + {} = {}, so the hypotenuse is √{} = {}.",
+                fmt_num(ns[0]),
+                fmt_num(ns[1]),
+                fmt_num(ns[0] * ns[0]),
+                fmt_num(ns[1] * ns[1]),
+                fmt_num(ns[0] * ns[0] + ns[1] * ns[1]),
+                fmt_num(ns[0] * ns[0] + ns[1] * ns[1]),
+                fmt_num(h)
+            ));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Finance: interest, discount, percent change, ratio shares
+// ---------------------------------------------------------------------------
+
+/// The percentage value in the question: number before "%"/"percent".
+fn percent_value(toks: &[String]) -> Option<(f64, usize)> {
+    // token like "20%"
+    for (i, t) in toks.iter().enumerate() {
+        if t.ends_with('%') {
+            if let Some(v) = parse_digit_token(t) {
+                return Some((v, i));
+            }
+        }
+        if t == "percent" {
+            // number right before "percent"
+            let mut j = i;
+            while j > 0 {
+                j -= 1;
+                if let Some((v, end)) = parse_number_at(toks, j) {
+                    if end == i {
+                        return Some((v, j));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    None
+}
+
+fn finance_answer(toks: &[String]) -> Option<String> {
+    // Percent increase/decrease: "from 80 to 100 ... percent increase"
+    if (has(toks, "increase") || has(toks, "decrease") || has(toks, "change"))
+        && (has(toks, "percent") || toks.iter().any(|t| t.ends_with('%')))
+    {
+        if let Some(from) = number_after(toks, "from") {
+            // next number after "to" following "from"
+            let from_idx = toks.iter().position(|t| t == "from").unwrap_or(0);
+            let to_val = toks[from_idx..]
+                .iter()
+                .position(|t| t == "to")
+                .and_then(|rel| next_number_from(toks, from_idx + rel + 1))
+                .map(|(v, _)| v);
+            if let Some(to) = to_val {
+                if from != 0.0 {
+                    let pct = (to - from) / from.abs() * 100.0;
+                    let kind = if pct > 0.0 {
+                        "increase"
+                    } else if pct < 0.0 {
+                        "decrease"
+                    } else {
+                        "change"
+                    };
+                    return Some(format!(
+                        "That is a {} of {}% (from {} to {}).",
+                        kind,
+                        fmt_num(pct.abs()),
+                        fmt_num(from),
+                        fmt_num(to)
+                    ));
+                }
+            }
+        }
+    }
+
+    // Discount: "20% off 150"
+    if has(toks, "off") {
+        if let Some((pct, pidx)) = percent_value(toks) {
+            let base = {
+                let mut found = None;
+                let mut i = 0;
+                while i < toks.len() && found.is_none() {
+                    match parse_number_at(toks, i) {
+                        Some((v, next)) => {
+                            if i != pidx {
+                                found = Some(v);
+                            }
+                            i = next;
+                        }
+                        None => i += 1,
+                    }
+                }
+                found
+            };
+            if let Some(price) = base {
+                let after = price * (1.0 - pct / 100.0);
+                return Some(format!(
+                    "{}% off {} gives {} (you save {}).",
+                    fmt_num(pct),
+                    fmt_num(price),
+                    fmt_num(after),
+                    fmt_num(price - after)
+                ));
+            }
+        }
+    }
+
+    // Interest: simple & compound.
+    if has(toks, "interest") {
+        if let Some((rate, _)) = percent_value(toks) {
+            let years = {
+                // "<n> years" pattern anywhere.
+                let mut found = None;
+                let mut i = 0;
+                while i + 1 < toks.len() && found.is_none() {
+                    if toks[i + 1].starts_with("year") {
+                        if let Some((v, e)) = parse_number_at(toks, i) {
+                            if e == i + 1 {
+                                found = Some(v);
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+                found
+            };
+            let principal = all_numbers(toks)
+                .into_iter()
+                .find(|v| *v != rate);
+            if let (Some(p), Some(y)) = (principal, years) {
+                if has(toks, "compound") {
+                    let total = p * (1.0 + rate / 100.0).powf(y);
+                    return Some(format!(
+                        "{} at {}% compounded for {} years grows to {} (interest earned: {}).",
+                        fmt_num(p),
+                        fmt_num(rate),
+                        fmt_num(y),
+                        fmt_num(total),
+                        fmt_num(total - p)
+                    ));
+                }
+                let interest = p * rate / 100.0 * y;
+                return Some(format!(
+                    "Simple interest on {} at {}% for {} years is {} (total {}).",
+                    fmt_num(p),
+                    fmt_num(rate),
+                    fmt_num(y),
+                    fmt_num(interest),
+                    fmt_num(p + interest)
+                ));
+            }
+        }
+    }
+
+    // Ratio sharing: "divide 100 in the ratio 2:3"
+    if has(toks, "ratio") && (has(toks, "divide") || has(toks, "split") || has(toks, "share")) {
+        let ratio_tok = toks.iter().find(|t| t.contains(':') && !t.ends_with(':'));
+        if let Some(rt) = ratio_tok {
+            let parts: Vec<&str> = rt.split(':').collect();
+            if parts.len() == 2 {
+                if let (Ok(a), Ok(b)) = (parts[0].parse::<f64>(), parts[1].parse::<f64>()) {
+                    let total = all_numbers(toks).into_iter().next();
+                    if let Some(total) = total {
+                        let sum = a + b;
+                        if sum != 0.0 {
+                            let va = total * a / sum;
+                            let vb = total * b / sum;
+                            return Some(format!(
+                                "In the ratio {}:{}, {} splits into {} and {} ({} + {} = {}, {} parts in total).",
+                                fmt_num(a),
+                                fmt_num(b),
+                                fmt_num(total),
+                                fmt_num(va),
+                                fmt_num(vb),
+                                fmt_num(va),
+                                fmt_num(vb),
+                                fmt_num(total),
+                                fmt_num(sum)
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Algebra templates: sum/difference, sum/product, ages, motion, work
+// ---------------------------------------------------------------------------
+
+fn algebra_answer(toks: &[String]) -> Option<String> {
+    // Sum & product.
+    if has(toks, "sum") && has(toks, "product") {
+        let s = number_after(toks, "sum");
+        let p = number_after(toks, "product");
+        if let (Some(s), Some(p)) = (s, p) {
+            let disc = s * s - 4.0 * p;
+            if disc < 0.0 {
+                return Some(format!(
+                    "No real numbers have sum {} and product {} (the discriminant {} − 4×{} is negative).",
+                    fmt_num(s),
+                    fmt_num(p),
+                    fmt_num(s * s),
+                    fmt_num(p)
+                ));
+            }
+            let r = disc.sqrt();
+            let x1 = (s - r) / 2.0;
+            let x2 = (s + r) / 2.0;
+            return Some(format!(
+                "The numbers are {} and {} (check: {} + {} = {}, {} × {} = {}).",
+                fmt_num(x1),
+                fmt_num(x2),
+                fmt_num(x1),
+                fmt_num(x2),
+                fmt_num(x1 + x2),
+                fmt_num(x1),
+                fmt_num(x2),
+                fmt_num(x1 * x2)
+            ));
+        }
+    }
+
+    // Sum & difference.
+    if has(toks, "sum") && has(toks, "difference") {
+        let s = number_after(toks, "sum");
+        let d = number_after(toks, "difference");
+        if let (Some(s), Some(d)) = (s, d) {
+            let big = (s + d) / 2.0;
+            let small = (s - d) / 2.0;
+            return Some(format!(
+                "The numbers are {} and {} ({} + {} = {}, {} − {} = {}).",
+                fmt_num(big),
+                fmt_num(small),
+                fmt_num(big),
+                fmt_num(small),
+                fmt_num(s),
+                fmt_num(big),
+                fmt_num(small),
+                fmt_num(d)
+            ));
+        }
+    }
+
+    // Age: "X is k times as old as Y. In t years, X will be m times as old as Y."
+    if let Some(a) = age_times_answer(toks) {
+        return Some(a);
+    }
+
+    // Age: "X is k years older than Y; sum of their ages is S".
+    if toks.windows(3).any(|w| w[0] == "years" && w[1] == "older" && w[2] == "than")
+        && has(toks, "sum")
+    {
+        if let (Some(k), Some(s)) = (
+            toks.iter()
+                .position(|t| t == "older")
+                .and_then(|idx| value_ending_before(toks, idx.saturating_sub(1))),
+            number_after(toks, "sum"),
+        ) {
+            let younger = (s - k) / 2.0;
+            return Some(format!(
+                "The younger person is {} and the older is {} ({} + {} = {}, difference {}).",
+                fmt_num(younger),
+                fmt_num(younger + k),
+                fmt_num(younger),
+                fmt_num(younger + k),
+                fmt_num(s),
+                fmt_num(k)
+            ));
+        }
+    }
+    None
+}
+
+/// Number whose parse ends at token index `end_exclusive - 1`... i.e.
+/// the value of the number immediately preceding token index `idx`
+/// (used for "3 times" → find number ending where "times" begins).
+fn value_ending_before(toks: &[String], idx: usize) -> Option<f64> {
+    numbers_with_end(toks)
+        .into_iter()
+        .find(|(e, _)| *e == idx)
+        .map(|(_, v)| v)
+}
+
+fn age_times_answer(toks: &[String]) -> Option<String> {
+    let times_positions: Vec<usize> = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| *t == "times")
+        .map(|(i, _)| i)
+        .collect();
+    if times_positions.len() < 2 {
+        return None;
+    }
+    let t1 = times_positions[0];
+    let t2 = times_positions[1];
+    // Both need "as old as" after them.
+    let has_as_old_as = |i: usize| {
+        i + 3 < toks.len()
+            && toks[i + 1] == "as"
+            && toks[i + 2] == "old"
+            && toks[i + 3] == "as"
+    };
+    if !has_as_old_as(t1) || !has_as_old_as(t2) {
+        return None;
+    }
+    let k = value_ending_before(toks, t1)?;
+    let m = value_ending_before(toks, t2)?;
+    // Years from now: "in <t> years"
+    let in_idx = toks.iter().position(|t| t == "in")?;
+    let (t_years, after) = next_number_from(toks, in_idx + 1)?;
+    if !(after < toks.len() && toks[after].starts_with("year")) {
+        return None;
+    }
+    // Names: token before "is" before first times; token after second "as".
+    let is_idx = toks[..t1].iter().rposition(|t| t == "is")?;
+    if is_idx == 0 {
+        return None;
+    }
+    let name1 = toks[is_idx - 1].clone();
+    if t1 + 4 >= toks.len() {
+        return None;
+    }
+    let name2 = toks[t1 + 4].clone();
+    if k == m {
+        return None;
+    }
+    // k*B + t = m*(B + t)  ⇒  B = t*(m-1)/(k-m)
+    let b = t_years * (m - 1.0) / (k - m);
+    let a = k * b;
+    if b <= 0.0 || a <= 0.0 {
+        return None;
+    }
+    Some(format!(
+        "Let {}'s age be B. {} is {}B, and in {} years: {}B + {} = {}(B + {}), giving B = {}. So {} is {}, {} is {}, and in {} years they'll be {} and {} ({} = {} × {} ✓).",
+        title_word(&name2),
+        title_word(&name1),
+        fmt_num(k),
+        fmt_num(t_years),
+        fmt_num(k),
+        fmt_num(t_years),
+        fmt_num(m),
+        fmt_num(t_years),
+        fmt_num(b),
+        title_word(&name1),
+        fmt_num(a),
+        title_word(&name2),
+        fmt_num(b),
+        fmt_num(t_years),
+        fmt_num(a + t_years),
+        fmt_num(a + t_years),
+        fmt_num(m),
+        fmt_num(b + t_years)
+    ))
+}
+
+fn title_word(w: &str) -> String {
+    let mut cs = w.chars();
+    match cs.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + cs.as_str(),
+        None => w.to_string(),
+    }
+}
+
+/// Numbers immediately followed by a speed unit token ("km/h", "mph").
+fn speed_values(toks: &[String]) -> Vec<(f64, String)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        if let Some((v, next)) = parse_number_at(toks, i) {
+            if next < toks.len() && (toks[next] == "km/h" || toks[next] == "mph" || toks[next] == "kmh") {
+                out.push((v, toks[next].clone()));
+                i = next + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// First number followed by a time word, converted to hours.
+fn time_in_hours(toks: &[String]) -> Option<f64> {
+    let mut i = 0;
+    while i < toks.len() {
+        if let Some((v, next)) = parse_number_at(toks, i) {
+            if next < toks.len() {
+                let u = toks[next].as_str();
+                return match u {
+                    "hours" | "hour" | "hrs" | "hr" => Some(v),
+                    "minutes" | "minute" | "mins" | "min" => Some(v / 60.0),
+                    "seconds" | "second" | "secs" | "sec" => Some(v / 3600.0),
+                    _ => {
+                        i = next;
+                        continue;
+                    }
+                };
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn motion_answer(toks: &[String]) -> Option<String> {
+    let speeds = speed_values(toks);
+    if speeds.is_empty() {
+        return None;
+    }
+    // Meeting: two speeds + distance apart.
+    if speeds.len() >= 2 && has(toks, "apart") {
+        let dist = {
+            let mut found = None;
+            let mut i = 0;
+            while i < toks.len() {
+                if let Some((v, next)) = parse_number_at(toks, i) {
+                    if next < toks.len()
+                        && matches!(toks[next].as_str(), "km" | "kilometers" | "kilometres" | "miles" | "mile")
+                    {
+                        found = Some(v);
+                        break;
+                    }
+                    i = next;
+                    continue;
+                }
+                i += 1;
+            }
+            found
+        };
+        if let Some(d) = dist {
+            let v = speeds[0].0 + speeds[1].0;
+            if v > 0.0 {
+                let t = d / v;
+                return Some(format!(
+                    "They approach at {} + {} = {} per hour, so they meet after {} hours ({} ÷ {} = {}).",
+                    fmt_num(speeds[0].0),
+                    fmt_num(speeds[1].0),
+                    fmt_num(v),
+                    fmt_num(t),
+                    fmt_num(d),
+                    fmt_num(v),
+                    fmt_num(t)
+                ));
+            }
+        }
+    }
+    // How long to cover a distance.
+    if has(toks, "how") && has(toks, "long") {
+        let dist = all_numbers(toks).into_iter().find(|v| {
+            // a plain distance number: total numbers minus speeds isn't
+            // reliable, so take the max candidate ≠ any speed.
+            !speeds.iter().any(|(s, _)| *s == *v)
+        });
+        if let (Some(d), Some((v, _))) = (dist, speeds.first()) {
+            if *v > 0.0 {
+                let t = d / v;
+                return Some(format!(
+                    "Time = distance ÷ speed = {} ÷ {} = {} hours.",
+                    fmt_num(d),
+                    fmt_num(*v),
+                    fmt_num(t)
+                ));
+            }
+        }
+    }
+    // Distance = speed × time.
+    if let (Some((v, unit)), Some(t)) = (speeds.first(), time_in_hours(toks)) {
+        let dist_unit = if unit == "mph" { "miles" } else { "km" };
+        return Some(format!(
+            "Distance = speed × time = {} × {} = {} {}.",
+            fmt_num(*v),
+            fmt_num(t),
+            fmt_num(v * t),
+            dist_unit
+        ));
+    }
+    None
+}
+
+fn work_answer(toks: &[String]) -> Option<String> {
+    if !has(toks, "together") || !has(toks, "hours") {
+        return None;
+    }
+    // Numbers immediately before "hour(s)".
+    let mut times: Vec<f64> = Vec::new();
+    for i in 0..toks.len() {
+        if toks[i] == "hours" || toks[i] == "hour" {
+            if let Some(v) = value_ending_before(toks, i) {
+                if v > 0.0 {
+                    times.push(v);
+                }
+            }
+        }
+    }
+    if times.len() < 2 {
+        return None;
+    }
+    let rate: f64 = times.iter().map(|t| 1.0 / t).sum();
+    if rate <= 0.0 {
+        return None;
+    }
+    let t = 1.0 / rate;
+    let desc: Vec<String> = times.iter().map(|x| format!("1/{}", fmt_num(*x))).collect();
+    Some(format!(
+        "Working together their rates add: {} = {} of the job per hour, so together they take {} hours.",
+        desc.join(" + "),
+        fmt_num(rate),
+        fmt_num(t)
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// Entry point 1: specific word problems
+// ---------------------------------------------------------------------------
+
+pub fn answer_word_problems(lower: &str) -> Option<String> {
+    let toks = tokens(lower);
+    if toks.is_empty() {
+        return None;
+    }
+    if let Some(a) = date_math_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = conversion_value_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = number_theory_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = statistics_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = combinatorics_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = geometry_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = finance_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = algebra_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = motion_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = work_answer(&toks) {
+        return Some(a);
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Entry point 2: catch-all worded arithmetic evaluator
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug)]
+enum ETok {
+    Num(f64),
+    Plus,
+    Minus,
+    Times,
+    Div,
+    Squared,
+    Cubed,
+    Factorial,
+    Sqrt,
+    Cbrt,
+    LParen,
+    RParen,
+}
+
+struct ExprParser {
+    toks: Vec<ETok>,
+    pos: usize,
+    saw_op: bool,
+}
+
+impl ExprParser {
+    fn peek(&self) -> Option<&ETok> {
+        self.toks.get(self.pos)
+    }
+    fn next(&mut self) -> Option<ETok> {
+        let t = self.toks.get(self.pos).cloned();
+        if t.is_some() {
+            self.pos += 1;
+        }
+        t
+    }
+    fn parse_expr(&mut self) -> Option<f64> {
+        let mut v = self.parse_term()?;
+        loop {
+            match self.peek() {
+                Some(ETok::Plus) => {
+                    self.next();
+                    self.saw_op = true;
+                    v += self.parse_term()?;
+                }
+                Some(ETok::Minus) => {
+                    self.next();
+                    self.saw_op = true;
+                    v -= self.parse_term()?;
+                }
+                _ => break,
+            }
+        }
+        Some(v)
+    }
+    fn parse_term(&mut self) -> Option<f64> {
+        let mut v = self.parse_factor()?;
+        loop {
+            match self.peek() {
+                Some(ETok::Times) => {
+                    self.next();
+                    self.saw_op = true;
+                    v *= self.parse_factor()?;
+                }
+                Some(ETok::Div) => {
+                    self.next();
+                    self.saw_op = true;
+                    let d = self.parse_factor()?;
+                    if d == 0.0 {
+                        return None;
+                    }
+                    v /= d;
+                }
+                _ => break,
+            }
+        }
+        Some(v)
+    }
+    fn parse_factor(&mut self) -> Option<f64> {
+        // Prefix functions.
+        match self.peek() {
+            Some(ETok::Sqrt) => {
+                self.next();
+                self.saw_op = true;
+                let v = self.parse_factor()?;
+                if v < 0.0 {
+                    return None;
+                }
+                return Some(v.sqrt());
+            }
+            Some(ETok::Cbrt) => {
+                self.next();
+                self.saw_op = true;
+                let v = self.parse_factor()?;
+                return Some(v.cbrt());
+            }
+            _ => {}
+        }
+        let mut v = match self.next()? {
+            ETok::Num(n) => n,
+            ETok::LParen => {
+                let v = self.parse_expr()?;
+                match self.next() {
+                    Some(ETok::RParen) => v,
+                    _ => return None,
+                }
+            }
+            ETok::Minus => {
+                self.saw_op = true;
+                -self.parse_factor()?
+            }
+            _ => return None,
+        };
+        // Postfix: squared / cubed / factorial.
+        loop {
+            match self.peek() {
+                Some(ETok::Squared) => {
+                    self.next();
+                    self.saw_op = true;
+                    v *= v;
+                }
+                Some(ETok::Cubed) => {
+                    self.next();
+                    self.saw_op = true;
+                    v = v.powi(3);
+                }
+                Some(ETok::Factorial) => {
+                    self.next();
+                    self.saw_op = true;
+                    let n = as_int(v).filter(|x| (0..=170).contains(x))?;
+                    let mut acc = 1.0f64;
+                    let mut k = 2;
+                    while k <= n {
+                        acc *= k as f64;
+                        k += 1;
+                    }
+                    v = acc;
+                }
+                _ => break,
+            }
+        }
+        Some(v)
+    }
+}
+
+fn lex_expr(toks: &[String]) -> Option<Vec<ETok>> {
+    let mut out: Vec<ETok> = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        let t = toks[i].as_str();
+        match t {
+            "please" | "equals" | "equal" | "is" => {
+                i += 1;
+            }
+            "of" => {
+                // "three quarters of 100" — 'of' as multiplication.
+                out.push(ETok::Times);
+                i += 1;
+            }
+            "and" => {
+                // "and" between operands reads as addition
+                // (inside number words it is already consumed).
+                if matches!(
+                    out.last(),
+                    Some(ETok::Num(_))
+                        | Some(ETok::RParen)
+                        | Some(ETok::Squared)
+                        | Some(ETok::Cubed)
+                        | Some(ETok::Factorial)
+                ) {
+                    out.push(ETok::Plus);
+                }
+                i += 1;
+            }
+            "plus" | "add" => {
+                out.push(ETok::Plus);
+                i += 1;
+            }
+            "minus" | "subtract" => {
+                // "minus" before a number may be a sign — only treat
+                // as binary minus when an operand precedes and a
+                // number-ish token follows; parse_number_at handles
+                // signed numbers when lexed at that position, so
+                // here: if previous token exists and next starts a
+                // number, emit binary Minus.
+                if !out.is_empty() {
+                    out.push(ETok::Minus);
+                    i += 1;
+                } else if let Some((v, next)) = parse_number_at(toks, i) {
+                    out.push(ETok::Num(v));
+                    i = next;
+                } else {
+                    return None;
+                }
+            }
+            "times" | "multiply" | "multiplied" | "x" | "*" => {
+                out.push(ETok::Times);
+                i += 1;
+            }
+            "divided" => {
+                // "divided by"
+                if i + 1 < toks.len() && toks[i + 1] == "by" {
+                    out.push(ETok::Div);
+                    i += 2;
+                } else {
+                    out.push(ETok::Div);
+                    i += 1;
+                }
+            }
+            "over" => {
+                out.push(ETok::Div);
+                i += 1;
+            }
+            "squared" | "square" => {
+                // "square root of X" handled below via lookahead.
+                if t == "square" && i + 2 < toks.len() && toks[i + 1] == "root" && toks[i + 2] == "of" {
+                    out.push(ETok::Sqrt);
+                    i += 3;
+                } else if t == "square" && i + 1 < toks.len() && toks[i + 1] == "of" {
+                    // "square of X" = X squared — approximate via
+                    // sqrt twice? No: treat as postfix on following
+                    // factor is wrong precedence; use Squared on
+                    // previous — simplest: emit Sqrt-free approach:
+                    // push Squared and let parser apply to previous
+                    // factor... but nothing precedes. Handle by
+                    // marking saw and letting parse_factor's prefix
+                    // path treat Squared specially — not supported;
+                    // fall back to None for this rare form.
+                    return None;
+                } else {
+                    out.push(ETok::Squared);
+                    i += 1;
+                }
+            }
+            "cubed" => {
+                out.push(ETok::Cubed);
+                i += 1;
+            }
+            "cube" => {
+                if i + 2 < toks.len() && toks[i + 1] == "root" && toks[i + 2] == "of" {
+                    out.push(ETok::Cbrt);
+                    i += 3;
+                } else {
+                    out.push(ETok::Cubed);
+                    i += 1;
+                }
+            }
+            "sqrt" => {
+                out.push(ETok::Sqrt);
+                i += 1;
+            }
+            "factorial" => {
+                out.push(ETok::Factorial);
+                i += 1;
+            }
+            "(" => {
+                out.push(ETok::LParen);
+                i += 1;
+            }
+            ")" => {
+                out.push(ETok::RParen);
+                i += 1;
+            }
+            _ => match parse_number_at(toks, i) {
+                Some((v, next)) => {
+                    out.push(ETok::Num(v));
+                    i = next;
+                }
+                None => return None,
+            },
+        }
+    }
+    Some(out)
+}
+
+pub fn answer_word_arithmetic(lower: &str) -> Option<String> {
+    // Strip leading question scaffolding.
+    let mut toks = tokens(lower);
+    loop {
+        let first = toks.first().map(|s| s.as_str()).unwrap_or("");
+        let n = match first {
+            "what" => {
+                if toks.get(1).map(|s| s.as_str()) == Some("is")
+                    || toks.get(1).map(|s| s.as_str()) == Some("s")
+                {
+                    2.min(toks.len())
+                } else {
+                    0
+                }
+            }
+            "calculate" | "compute" | "evaluate" | "how" => {
+                // "how much is", "how many is"
+                if first == "how" {
+                    let mut k = 1;
+                    while k < toks.len() && matches!(toks[k].as_str(), "much" | "many" | "is") {
+                        k += 1;
+                    }
+                    k - if k > 1 { 1 } else { 0 }
+                } else {
+                    1
+                }
+            }
+            _ => 0,
+        };
+        if n == 0 {
+            break;
+        }
+        toks.drain(..n.min(toks.len()));
+        if toks.is_empty() {
+            break;
+        }
+    }
+    if toks.is_empty() {
+        return None;
+    }
+    let etoks = lex_expr(&toks)?;
+    if etoks.is_empty() {
+        return None;
+    }
+    // Must contain at least one operation.
+    if !etoks.iter().any(|t| {
+        matches!(
+            t,
+            ETok::Plus | ETok::Minus | ETok::Times | ETok::Div | ETok::Squared
+                | ETok::Cubed | ETok::Factorial | ETok::Sqrt | ETok::Cbrt
+        )
+    }) {
+        return None;
+    }
+    let mut parser = ExprParser {
+        toks: etoks,
+        pos: 0,
+        saw_op: false,
+    };
+    let v = parser.parse_expr()?;
+    if parser.pos != parser.toks.len() || !v.is_finite() {
+        return None;
+    }
+    Some(fmt_num(v))
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wp(q: &str) -> Option<String> {
+        answer_word_problems(&q.to_lowercase())
+    }
+    fn wa(q: &str) -> Option<String> {
+        answer_word_arithmetic(&q.to_lowercase())
+    }
+
+    #[test]
+    fn conversions_with_values() {
+        let a = wp("convert 5 miles to kilometres").unwrap();
+        assert!(a.contains("8.04672") || a.contains("8.047"), "got: {a}");
+        let a = wp("72 degrees fahrenheit in celsius").unwrap();
+        assert!(a.contains("22.222"), "got: {a}");
+        let a = wp("3 hours in minutes").unwrap();
+        assert!(a.contains("180"), "got: {a}");
+        let a = wp("convert 5 miles to hours").unwrap();
+        assert!(a.contains("can't convert"), "got: {a}");
+    }
+
+    #[test]
+    fn number_theory() {
+        assert!(wp("is 97 prime").unwrap().contains("prime number"));
+        assert!(wp("is 91 prime").unwrap().contains("7 × 13"));
+        assert!(wp("what is the gcd of 48 and 36").unwrap().contains("= 12"));
+        assert!(wp("what is the lcm of 4 and 6").unwrap().contains("= 12"));
+        assert_eq!(wp("10 factorial").unwrap(), "10! = 3628800");
+        assert!(wp("fibonacci of 10").unwrap().contains("55"));
+        assert!(wp("factors of 12").unwrap().contains("1, 2, 3, 4, 6, 12"));
+        assert!(wp("next prime after 100").unwrap().contains("101"));
+        assert!(wp("what is the 5th prime").unwrap().contains("11"));
+    }
+
+    #[test]
+    fn statistics() {
+        assert!(wp("mean of 3, 5, 9, 2").unwrap().contains("4.75"));
+        assert!(wp("median of 3, 5, 9, 2").unwrap().contains("4"));
+        assert!(wp("mode of 1, 2, 2, 3").unwrap().contains('2'));
+        assert!(wp("range of 3, 5, 9, 2").unwrap().contains('7'));
+    }
+
+    #[test]
+    fn combinatorics() {
+        assert!(wp("how many ways to choose 3 from 10").unwrap().contains("120"));
+        assert!(wp("how many ways to arrange 3 from 10 people").unwrap().contains("720"));
+        assert!(wp("probability of rolling a 6 on a die").unwrap().contains("1/6"));
+        assert!(wp("probability of heads").unwrap().contains("1/2"));
+    }
+
+    #[test]
+    fn geometry() {
+        let a = wp("area of a circle with radius 5").unwrap();
+        assert!(a.contains("78.5398"), "got: {a}");
+        assert!(wp("circumference of a circle with radius 1").unwrap().contains("6.283185"));
+        assert!(wp("hypotenuse of a right triangle with sides 3 and 4").unwrap().contains("= 5"));
+        assert!(wp("area of a triangle with base 6 and height 4").unwrap().contains("= 12"));
+        assert!(wp("volume of a cube with side 3").unwrap().contains("27"));
+    }
+
+    #[test]
+    fn finance() {
+        let a = wp("simple interest on 1000 at 5 percent for 3 years").unwrap();
+        assert!(a.contains("150"), "got: {a}");
+        let a = wp("compound interest on 1000 at 5% for 3 years").unwrap();
+        assert!(a.contains("1157.625"), "got: {a}");
+        let a = wp("what is 20% off 150").unwrap();
+        assert!(a.contains("120"), "got: {a}");
+        let a = wp("divide 100 in the ratio 2:3").unwrap();
+        assert!(a.contains("40") && a.contains("60"), "got: {a}");
+        let a = wp("a price rises from 80 to 100, what is the percent increase").unwrap();
+        assert!(a.contains("25%"), "got: {a}");
+    }
+
+    #[test]
+    fn algebra_problems() {
+        let a = wp("two numbers have a sum of 20 and a product of 96, find them").unwrap();
+        assert!(a.contains("8") && a.contains("12"), "got: {a}");
+        let a = wp("the sum of two numbers is 20 and their difference is 6, find them").unwrap();
+        assert!(a.contains("13") && a.contains("7"), "got: {a}");
+        let a = wp("tom is 3 times as old as sam. in 10 years, tom will be 2 times as old as sam. how old are they")
+            .unwrap();
+        assert!(a.contains("30") && a.contains("10"), "got: {a}");
+    }
+
+    #[test]
+    fn motion_and_work() {
+        let a = wp("a car travels at 60 km/h for 2.5 hours, how far does it go").unwrap();
+        assert!(a.contains("150"), "got: {a}");
+        let a = wp("anna can do a job in 6 hours and ben can do it in 3 hours. how long do they take together")
+            .unwrap();
+        assert!(a.contains("2 hours"), "got: {a}");
+        let a = wp("two cars start 300 km apart, one at 60 km/h and the other at 40 km/h, when do they meet")
+            .unwrap();
+        assert!(a.contains("3 hours"), "got: {a}");
+    }
+
+    #[test]
+    fn date_math() {
+        let a = wp("what day of the week was 2026-12-25").unwrap();
+        assert!(a.contains("Friday"), "got: {a}");
+        let a = wp("how many days between 2024-01-01 and 2025-01-01").unwrap();
+        assert!(a.contains("366"), "got: {a}");
+        let a = wp("what weekday is 25 december 2026").unwrap();
+        assert!(a.contains("Friday"), "got: {a}");
+    }
+
+    #[test]
+    fn word_arithmetic_chains() {
+        assert_eq!(wa("what is twelve times seven"), Some("84".to_string()));
+        assert_eq!(wa("two hundred plus fifty"), Some("250".to_string()));
+        assert_eq!(wa("what is 5 squared plus 3 cubed"), Some("52".to_string()));
+        assert_eq!(wa("square root of 144 plus 1"), Some("13".to_string()));
+        assert_eq!(wa("three quarters of 100 divided by 25"), Some("3".to_string()));
+        assert!(wa("what time is it").is_none());
+        assert!(wa("who wrote hamlet").is_none());
+    }
+
+    #[test]
+    fn plain_math_not_captured() {
+        assert!(wp("what is the derivative of x^3").is_none());
+        assert!(wp("integrate sin(x) dx").is_none());
+        assert!(wp("what time is it").is_none());
+    }
+}

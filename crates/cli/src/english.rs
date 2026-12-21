@@ -47,6 +47,11 @@ I can answer questions in plain English about mathematics:
   * \"What is photosynthesis?\"                (simple science definitions)
   * \"How many bones in the human body?\"       (general trivia & conversions)
   * \"Tell me a joke\" / \"Flip a coin\"         (just for fun)
+  * \"Convert 5 miles to kilometres\"        (unit conversions with values)
+  * \"Is 97 prime? / gcd of 48 and 36\"      (number theory)
+  * \"Mean of 3, 5, 9, 2\"                    (statistics)
+  * \"Tom is 3 times as old as Sam...\"       (word problems, with steps)
+  * \"What weekday was 2026-12-25?\"          (date arithmetic)
   * \"What day is it today?\"                  (date/time, UTC)
 
 Try \"who are you\" or \"how do you work\" to learn more about me.
@@ -58,11 +63,11 @@ For everything else, I'll tell you honestly that I don't know.";
 /// The honest fallback used when a question is outside Chronos's reach.
 pub fn fallback_answer() -> String {
     "I don't know the answer to that one — I'm a mathematics engine \
-     with a small built-in general-knowledge base too (capitals, chemical \
-     elements, science definitions, conversions, translations, the \
-     occasional joke). Try one of those, or ask me to differentiate, \
-     integrate, simplify, or prove something, or type 'help' to see \
-     what I can do.".to_string()
+     with a built-in general-knowledge base (capitals, elements, \
+     definitions, constants, conversions, translations) and a word-\
+     problem solver (interest, geometry, statistics, number theory, \
+     date math). Try differentiating, integrating, simplifying, or \
+     proving something — or type 'help' to see what I can do.".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -1539,6 +1544,9 @@ pub fn answer_question(interner: &mut Interner, text: &str) -> Option<String> {
     if let Some(a) = conversational_answer(&lower) {
         return Some(a);
     }
+    if let Some(a) = crate::wordmath::answer_word_problems(&lower) {
+        return Some(a);
+    }
     if let Some(a) = date_time_answer(&lower) {
         return Some(a);
     }
@@ -1555,6 +1563,9 @@ pub fn answer_question(interner: &mut Interner, text: &str) -> Option<String> {
         return Some(a);
     }
     if let Some(a) = arithmetic_answer(interner, raw, &lower) {
+        return Some(a);
+    }
+    if let Some(a) = crate::wordmath::answer_word_arithmetic(&lower) {
         return Some(a);
     }
     if looks_like_english(text) {

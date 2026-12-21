@@ -26,6 +26,7 @@ mod native_server;
 
 mod english;
 mod knowledge;
+mod wordmath;
 mod ai_command;
 #[cfg(feature = "ai")]
 mod ai_onnx;
