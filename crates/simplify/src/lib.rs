@@ -256,7 +256,7 @@ mod tests {
         let mut builder = ExprBuilder::new(&mut interner);
 
         let x = intern("x");
-        let expr = builder.add(&[builder.var(x), builder.int(0)]);
+        let expr = { let __chronos_t1 = &[builder.var(x), builder.int(0)]; builder.add(__chronos_t1) };
 
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
@@ -271,7 +271,7 @@ mod tests {
         let mut builder = ExprBuilder::new(&mut interner);
 
         let x = intern("x");
-        let expr = builder.mul(&[builder.var(x), builder.int(1)]);
+        let expr = { let __chronos_t2 = &[builder.var(x), builder.int(1)]; builder.mul(__chronos_t2) };
 
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
@@ -286,7 +286,7 @@ mod tests {
         let mut builder = ExprBuilder::new(&mut interner);
 
         let x = intern("x");
-        let expr = builder.mul(&[builder.var(x), builder.int(0)]);
+        let expr = { let __chronos_t3 = &[builder.var(x), builder.int(0)]; builder.mul(__chronos_t3) };
 
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
@@ -301,7 +301,7 @@ mod tests {
         let mut builder = ExprBuilder::new(&mut interner);
 
         let x = intern("x");
-        let expr = builder.neg(builder.neg(builder.var(x)));
+        let expr = { let __chronos_t5 = { let __chronos_t4 = builder.var(x); builder.neg(__chronos_t4) }; builder.neg(__chronos_t5) };
 
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
@@ -316,10 +316,7 @@ mod tests {
         // conditions never fired): 2 + 3 * 4 - 1 -> 13.
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
-        let expr = builder.sub(
-            builder.add(&[builder.int(2), builder.mul(&[builder.int(3), builder.int(4)])]),
-            builder.int(1),
-        );
+        let expr = { let __chronos_t8 = { let __chronos_t7 = &[builder.int(2), { let __chronos_t6 = &[builder.int(3), builder.int(4)]; builder.mul(__chronos_t6) }]; builder.add(__chronos_t7) }; let __chronos_t9 = builder.int(1); builder.sub(__chronos_t8, __chronos_t9, ) };
 
         let mut simplifier = Simplifier::new(Arc::new(interner));
         let simplified = simplifier.simplify(expr).unwrap();
@@ -339,7 +336,7 @@ mod tests {
         };
         let expr = {
             let mut builder = ExprBuilder::new(&mut interner);
-            builder.add(&[x, builder.int(0)])
+            { let __chronos_t10 = &[x, builder.int(0)]; builder.add(__chronos_t10) }
         };
         let simplified = super::simplify(&mut interner, expr).unwrap();
         assert_eq!(chronos_core::to_ascii(&interner, simplified), "x");

@@ -257,11 +257,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.add(&[builder.int(2), builder.int(3)]);
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(5)],
-        );
+        let expr = { let __chronos_t1 = &[builder.int(2), builder.int(3)]; builder.add(__chronos_t1) };
+        let goal = { let __chronos_t2 = &[expr, builder.int(5)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t2, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());
@@ -272,11 +269,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.mul(&[builder.int(6), builder.int(7)]);
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(42)],
-        );
+        let expr = { let __chronos_t3 = &[builder.int(6), builder.int(7)]; builder.mul(__chronos_t3) };
+        let goal = { let __chronos_t4 = &[expr, builder.int(42)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t4, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());
@@ -287,11 +281,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.pow(builder.int(2), builder.int(10));
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(1024)],
-        );
+        let expr = { let __chronos_t5 = builder.int(2); let __chronos_t6 = builder.int(10); builder.pow(__chronos_t5, __chronos_t6) };
+        let goal = { let __chronos_t7 = &[expr, builder.int(1024)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t7, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());
@@ -302,11 +293,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.sub(builder.int(10), builder.int(3));
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(7)],
-        );
+        let expr = { let __chronos_t8 = builder.int(10); let __chronos_t9 = builder.int(3); builder.sub(__chronos_t8, __chronos_t9) };
+        let goal = { let __chronos_t10 = &[expr, builder.int(7)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t10, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());
@@ -317,11 +305,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.div(builder.int(20), builder.int(4));
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(5)],
-        );
+        let expr = { let __chronos_t11 = builder.int(20); let __chronos_t12 = builder.int(4); builder.div(__chronos_t11, __chronos_t12) };
+        let goal = { let __chronos_t13 = &[expr, builder.int(5)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t13, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());
@@ -332,11 +317,8 @@ mod tests {
         let mut interner = Interner::new();
         let mut builder = ExprBuilder::new(&mut interner);
 
-        let expr = builder.neg(builder.int(5));
-        let goal = builder.fun(
-            chronos_core::symbol::intern("="),
-            smallvec::smallvec![expr, builder.int(-5)],
-        );
+        let expr = { let __chronos_t14 = builder.int(5); builder.neg(__chronos_t14) };
+        let goal = { let __chronos_t15 = &[expr, builder.int(-5)]; builder.fun(chronos_core::symbol::intern("="), __chronos_t15, ) };
 
         let proof = norm_num(&mut interner, goal);
         assert!(proof.is_ok());

@@ -1280,7 +1280,7 @@ mod tests {
 
     #[test]
     fn test_proof_builder_basic() {
-        let mut builder = ProofBuilder::new(super::kernel::Kernel::new(Interner::new()));
+        let mut builder = ProofBuilder::new(crate::Kernel::new(Interner::new()));
 
         let x = intern("x");
         let y = intern("y");
