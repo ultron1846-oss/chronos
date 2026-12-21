@@ -25,6 +25,7 @@ use std::sync::Arc;
 mod native_server;
 
 mod english;
+mod knowledge;
 mod ai_command;
 #[cfg(feature = "ai")]
 mod ai_onnx;

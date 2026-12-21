@@ -43,6 +43,10 @@ I can answer questions in plain English about mathematics:
   * \"Solve 2*x + 4 = 10 for x\"               (linear equations)
   * \"What is 12 times 7?\" / \"15% of 200\"     (arithmetic, spelled out or not)
   * \"What is the capital of Bangladesh?\"     (small built-in fact table)
+  * \"What is the chemical symbol for gold?\"  (elements & atomic numbers)
+  * \"What is photosynthesis?\"                (simple science definitions)
+  * \"How many bones in the human body?\"       (general trivia & conversions)
+  * \"Tell me a joke\" / \"Flip a coin\"         (just for fun)
   * \"What day is it today?\"                  (date/time, UTC)
 
 Try \"who are you\" or \"how do you work\" to learn more about me.
@@ -53,10 +57,12 @@ For everything else, I'll tell you honestly that I don't know.";
 
 /// The honest fallback used when a question is outside Chronos's reach.
 pub fn fallback_answer() -> String {
-    "I don't know the answer to that one — I'm a mathematics engine, so my \
-     knowledge is mostly symbolic math rather than general trivia. Try asking \
-     me to differentiate, integrate, simplify, or prove something, or type \
-     'help' to see what I can do.".to_string()
+    "I don't know the answer to that one — I'm a mathematics engine \
+     with a small built-in general-knowledge base too (capitals, chemical \
+     elements, science definitions, conversions, translations, the \
+     occasional joke). Try one of those, or ask me to differentiate, \
+     integrate, simplify, or prove something, or type 'help' to see \
+     what I can do.".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -1537,6 +1543,9 @@ pub fn answer_question(interner: &mut Interner, text: &str) -> Option<String> {
         return Some(a);
     }
     if let Some(a) = fact_answer(&lower) {
+        return Some(a);
+    }
+    if let Some(a) = crate::knowledge::answer_general(&lower) {
         return Some(a);
     }
     if let Some(a) = percentage_answer(&lower) {
