@@ -179,9 +179,9 @@ impl LanguageEngine {
 
         let seq_len = input_ids.len();
         let inputs = ort::inputs![
-            "input_ids" => ort::value::Tensor::from_array((&[1, seq_len], input_ids))
+            "input_ids" => ort::value::Tensor::from_array((vec![1, seq_len], input_ids))
                 .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
-            "attention_mask" => ort::value::Tensor::from_array((&[1, seq_len], attention_mask))
+            "attention_mask" => ort::value::Tensor::from_array((vec![1, seq_len], attention_mask))
                 .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
         ];
 

@@ -248,7 +248,7 @@ impl DimensionalAnalysis {
 
     fn analyze_expr(&self, expr_id: ExprId, errors: &mut Vec<String>) -> Dimension {
         let expr = self.interner.read().expect("interner lock poisoned").get(expr_id).clone();
-        match expr {
+        match &expr {
             Expr::Var(sym) => self.dimension_of_symbol(sym, errors),
             Expr::Int(_) | Expr::Rat(_) | Expr::Float(_) => Dimension::dimensionless(),
             Expr::Add(args) => {

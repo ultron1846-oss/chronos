@@ -18,7 +18,7 @@ pub enum OnnxError {
 
 #[cfg(feature = "onnx")]
 pub struct OnnxModel {
-    session: Option<ort::session::Session>,
+    session: Option<std::sync::Mutex<ort::session::Session>>,
     input_names: Vec<String>,
     output_names: Vec<String>,
 }
@@ -46,7 +46,7 @@ impl OnnxModel {
             let output_names = session.outputs().iter().map(|o| o.name().to_string()).collect();
 
             Ok(Self {
-                session: Some(session),
+                session: Some(std::sync::Mutex::new(session)),
                 input_names,
                 output_names,
             })
@@ -71,7 +71,7 @@ impl OnnxModel {
             let output_names = session.outputs().iter().map(|o| o.name().to_string()).collect();
 
             Ok(Self {
-                session: Some(session),
+                session: Some(std::sync::Mutex::new(session)),
                 input_names,
                 output_names,
             })
@@ -85,7 +85,12 @@ impl OnnxModel {
     pub fn run(&self, inputs: &[(&str, &[f32])]) -> Result<Vec<Vec<f32>>, OnnxError> {
         #[cfg(feature = "onnx")]
         {
-            let session = self.session.as_ref().ok_or(OnnxError::InvalidModel("No session".to_string()))?;
+            let session = self
+                .session
+                .as_ref()
+                .ok_or(OnnxError::InvalidModel("No session".to_string()))?
+                .lock()
+                .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
 
             // ort 2.0-rc15: inputs! needs at least one entry to infer
             // its (unnameable) input value type; seed with the first

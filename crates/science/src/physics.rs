@@ -29,7 +29,7 @@ pub struct PhysicsLaws {
 
 struct PhysicsLaw {
     name: String,
-    variables: Vec<&'static str>,
+    variables: &'static [&'static str],
     equation: fn(&mut ExprBuilder, &[ExprId]) -> ExprId,
     description: String,
 }
@@ -44,7 +44,7 @@ impl PhysicsLaws {
         laws.insert("f=ma".to_string(), PhysicsLaw {
             name: "F = m*a".to_string(),
             variables: &["F", "m", "a"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t1 = b.symbol("="); let __chronos_t2 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t1, __chronos_t2) },
             description: "Newton's second law of motion".to_string(),
         });
 
@@ -53,8 +53,8 @@ impl PhysicsLaws {
             name: "E = m*c^2".to_string(),
             variables: &["E", "m"],
             equation: |b, vars| {
-                let c = b.var(b.symbol("c"));
-                b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], b.pow(c, b.int(2))])])
+                let c = { let __chronos_t3 = b.symbol("c"); b.var(__chronos_t3) };
+                { let __chronos_t6 = b.symbol("="); let __chronos_t7 = &[vars[0], { let __chronos_t5 = &[vars[1], { let __chronos_t4 = b.int(2); b.pow(c, __chronos_t4) }]; b.mul(__chronos_t5) }]; b.fun(__chronos_t6, __chronos_t7) }
             },
             description: "Mass-energy equivalence".to_string(),
         });
@@ -65,7 +65,7 @@ impl PhysicsLaws {
             variables: &["KE", "m", "v"],
             equation: |b, vars| {
                 let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-                b.fun(b.symbol("="), &[vars[0], b.mul(&[half, b.mul(&[vars[1], b.pow(vars[2], b.int(2))])])])
+                { let __chronos_t11 = b.symbol("="); let __chronos_t12 = &[vars[0], { let __chronos_t10 = &[half, { let __chronos_t9 = &[vars[1], { let __chronos_t8 = b.int(2); b.pow(vars[2], __chronos_t8) }]; b.mul(__chronos_t9) }]; b.mul(__chronos_t10) }]; b.fun(__chronos_t11, __chronos_t12) }
             },
             description: "Kinetic energy".to_string(),
         });
@@ -74,7 +74,7 @@ impl PhysicsLaws {
         laws.insert("potential".to_string(), PhysicsLaw {
             name: "PE = m*g*h".to_string(),
             variables: &["PE", "m", "g", "h"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], b.mul(&[vars[2], vars[3]])])]),
+            equation: |b, vars| { let __chronos_t14 = b.symbol("="); let __chronos_t15 = &[vars[0], { let __chronos_t13 = &[vars[1], b.mul(&[vars[2], vars[3]])]; b.mul(__chronos_t13) }]; b.fun(__chronos_t14, __chronos_t15) },
             description: "Gravitational potential energy".to_string(),
         });
 
@@ -82,7 +82,7 @@ impl PhysicsLaws {
         laws.insert("work".to_string(), PhysicsLaw {
             name: "W = F*d".to_string(),
             variables: &["W", "F", "d"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t16 = b.symbol("="); let __chronos_t17 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t16, __chronos_t17) },
             description: "Work done by constant force".to_string(),
         });
 
@@ -90,7 +90,7 @@ impl PhysicsLaws {
         laws.insert("power".to_string(), PhysicsLaw {
             name: "P = W/t = F*v".to_string(),
             variables: &["P", "W", "t"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.div(vars[1], vars[2])]),
+            equation: |b, vars| { let __chronos_t18 = b.symbol("="); let __chronos_t19 = &[vars[0], b.div(vars[1], vars[2])]; b.fun(__chronos_t18, __chronos_t19) },
             description: "Power".to_string(),
         });
 
@@ -98,7 +98,7 @@ impl PhysicsLaws {
         laws.insert("momentum".to_string(), PhysicsLaw {
             name: "p = m*v".to_string(),
             variables: &["p", "m", "v"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t20 = b.symbol("="); let __chronos_t21 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t20, __chronos_t21) },
             description: "Linear momentum".to_string(),
         });
 
@@ -107,8 +107,8 @@ impl PhysicsLaws {
             name: "F = G*m1*m2/r^2".to_string(),
             variables: &["F", "G", "m1", "m2", "r"],
             equation: |b, vars| {
-                let r_sq = b.pow(vars[4], b.int(2));
-                b.fun(b.symbol("="), &[vars[0], b.div(b.mul(&[vars[1], b.mul(&[vars[2], vars[3]])]), r_sq)])
+                let r_sq = { let __chronos_t22 = b.int(2); b.pow(vars[4], __chronos_t22) };
+                { let __chronos_t25 = b.symbol("="); let __chronos_t26 = &[vars[0], { let __chronos_t24 = { let __chronos_t23 = &[vars[1], b.mul(&[vars[2], vars[3]])]; b.mul(__chronos_t23) }; b.div(__chronos_t24, r_sq) }]; b.fun(__chronos_t25, __chronos_t26) }
             },
             description: "Newton's law of universal gravitation".to_string(),
         });
@@ -118,8 +118,8 @@ impl PhysicsLaws {
             name: "F = k*q1*q2/r^2".to_string(),
             variables: &["F", "k", "q1", "q2", "r"],
             equation: |b, vars| {
-                let r_sq = b.pow(vars[4], b.int(2));
-                b.fun(b.symbol("="), &[vars[0], b.div(b.mul(&[vars[1], b.mul(&[vars[2], vars[3]])]), r_sq)])
+                let r_sq = { let __chronos_t27 = b.int(2); b.pow(vars[4], __chronos_t27) };
+                { let __chronos_t30 = b.symbol("="); let __chronos_t31 = &[vars[0], { let __chronos_t29 = { let __chronos_t28 = &[vars[1], b.mul(&[vars[2], vars[3]])]; b.mul(__chronos_t28) }; b.div(__chronos_t29, r_sq) }]; b.fun(__chronos_t30, __chronos_t31) }
             },
             description: "Coulomb's law".to_string(),
         });
@@ -128,7 +128,7 @@ impl PhysicsLaws {
         laws.insert("ohm".to_string(), PhysicsLaw {
             name: "V = I*R".to_string(),
             variables: &["V", "I", "R"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t32 = b.symbol("="); let __chronos_t33 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t32, __chronos_t33) },
             description: "Ohm's law".to_string(),
         });
 
@@ -136,7 +136,7 @@ impl PhysicsLaws {
         laws.insert("power_electrical".to_string(), PhysicsLaw {
             name: "P = V*I".to_string(),
             variables: &["P", "V", "I"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t34 = b.symbol("="); let __chronos_t35 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t34, __chronos_t35) },
             description: "Electrical power".to_string(),
         });
 
@@ -146,8 +146,8 @@ impl PhysicsLaws {
             variables: &["U", "C", "V"],
             equation: |b, vars| {
                 let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-                let v_sq = b.pow(vars[2], b.int(2));
-                b.fun(b.symbol("="), &[vars[0], b.mul(&[half, b.mul(&[vars[1], v_sq])])])
+                let v_sq = { let __chronos_t36 = b.int(2); b.pow(vars[2], __chronos_t36) };
+                { let __chronos_t38 = b.symbol("="); let __chronos_t39 = &[vars[0], { let __chronos_t37 = &[half, b.mul(&[vars[1], v_sq])]; b.mul(__chronos_t37) }]; b.fun(__chronos_t38, __chronos_t39) }
             },
             description: "Energy stored in capacitor".to_string(),
         });
@@ -158,8 +158,8 @@ impl PhysicsLaws {
             variables: &["U", "L", "I"],
             equation: |b, vars| {
                 let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-                let i_sq = b.pow(vars[2], b.int(2));
-                b.fun(b.symbol("="), &[vars[0], b.mul(&[half, b.mul(&[vars[1], i_sq])])])
+                let i_sq = { let __chronos_t40 = b.int(2); b.pow(vars[2], __chronos_t40) };
+                { let __chronos_t42 = b.symbol("="); let __chronos_t43 = &[vars[0], { let __chronos_t41 = &[half, b.mul(&[vars[1], i_sq])]; b.mul(__chronos_t41) }]; b.fun(__chronos_t42, __chronos_t43) }
             },
             description: "Energy stored in inductor".to_string(),
         });
@@ -168,7 +168,7 @@ impl PhysicsLaws {
         laws.insert("ideal_gas".to_string(), PhysicsLaw {
             name: "P*V = n*R*T".to_string(),
             variables: &["P", "V", "n", "R", "T"],
-            equation: |b, vars| b.fun(b.symbol("="), &[b.mul(&[vars[0], vars[1]]), b.mul(&[vars[2], b.mul(&[vars[3], vars[4]])])]),
+            equation: |b, vars| { let __chronos_t45 = b.symbol("="); let __chronos_t46 = &[b.mul(&[vars[0], vars[1]]), { let __chronos_t44 = &[vars[2], b.mul(&[vars[3], vars[4]])]; b.mul(__chronos_t44) }]; b.fun(__chronos_t45, __chronos_t46) },
             description: "Ideal gas law".to_string(),
         });
 
@@ -176,7 +176,7 @@ impl PhysicsLaws {
         laws.insert("wave".to_string(), PhysicsLaw {
             name: "v = f*λ".to_string(),
             variables: &["v", "f", "λ"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t47 = b.symbol("="); let __chronos_t48 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t47, __chronos_t48) },
             description: "Wave speed".to_string(),
         });
 
@@ -185,9 +185,9 @@ impl PhysicsLaws {
             name: "n1*sin(θ1) = n2*sin(θ2)".to_string(),
             variables: &["n1", "θ1", "n2", "θ2"],
             equation: |b, vars| {
-                let lhs = b.mul(&[vars[0], b.fun(b.symbol("sin"), &[vars[1]])]);
-                let rhs = b.mul(&[vars[2], b.fun(b.symbol("sin"), &[vars[3]])]);
-                b.fun(b.symbol("="), &[lhs, rhs])
+                let lhs = { let __chronos_t50 = &[vars[0], { let __chronos_t49 = b.symbol("sin"); b.fun(__chronos_t49, &[vars[1]]) }]; b.mul(__chronos_t50) };
+                let rhs = { let __chronos_t52 = &[vars[2], { let __chronos_t51 = b.symbol("sin"); b.fun(__chronos_t51, &[vars[3]]) }]; b.mul(__chronos_t52) };
+                { let __chronos_t53 = b.symbol("="); b.fun(__chronos_t53, &[lhs, rhs]) }
             },
             description: "Snell's law of refraction".to_string(),
         });
@@ -199,8 +199,8 @@ impl PhysicsLaws {
             equation: |b, vars| {
                 let one = b.int(1);
                 let lhs = b.div(one, vars[0]);
-                let rhs = b.add(&[b.div(one, vars[1]), b.div(one, vars[2])]);
-                b.fun(b.symbol("="), &[lhs, rhs])
+                let rhs = { let __chronos_t54 = &[b.div(one, vars[1]), b.div(one, vars[2])]; b.add(__chronos_t54) };
+                { let __chronos_t55 = b.symbol("="); b.fun(__chronos_t55, &[lhs, rhs]) }
             },
             description: "Thin lens formula".to_string(),
         });
@@ -209,7 +209,7 @@ impl PhysicsLaws {
         laws.insert("planck".to_string(), PhysicsLaw {
             name: "E = h*f".to_string(),
             variables: &["E", "h", "f"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], vars[2]])]),
+            equation: |b, vars| { let __chronos_t56 = b.symbol("="); let __chronos_t57 = &[vars[0], b.mul(&[vars[1], vars[2]])]; b.fun(__chronos_t56, __chronos_t57) },
             description: "Planck's relation".to_string(),
         });
 
@@ -217,7 +217,7 @@ impl PhysicsLaws {
         laws.insert("debroglie".to_string(), PhysicsLaw {
             name: "λ = h/p".to_string(),
             variables: &["λ", "h", "p"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.div(vars[1], vars[2])]),
+            equation: |b, vars| { let __chronos_t58 = b.symbol("="); let __chronos_t59 = &[vars[0], b.div(vars[1], vars[2])]; b.fun(__chronos_t58, __chronos_t59) },
             description: "De Broglie wavelength".to_string(),
         });
 
@@ -227,7 +227,7 @@ impl PhysicsLaws {
             variables: &["Δx", "Δp", "ħ"],
             equation: |b, vars| {
                 let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-                b.ge(b.mul(&[vars[0], vars[1]]), b.mul(&[vars[2], half]))
+                { let __chronos_t60 = b.symbol(">="); let __chronos_t61 = &[b.mul(&[vars[0], vars[1]]), b.mul(&[vars[2], half])]; b.fun(__chronos_t60, __chronos_t61) }
             },
             description: "Heisenberg uncertainty principle".to_string(),
         });
@@ -238,8 +238,8 @@ impl PhysicsLaws {
             variables: &["r_s", "G", "M", "c"],
             equation: |b, vars| {
                 let two = b.int(2);
-                let c_sq = b.pow(vars[3], b.int(2));
-                b.fun(b.symbol("="), &[vars[0], b.div(b.mul(&[two, b.mul(&[vars[1], vars[2]])]), c_sq)])
+                let c_sq = { let __chronos_t62 = b.int(2); b.pow(vars[3], __chronos_t62) };
+                { let __chronos_t65 = b.symbol("="); let __chronos_t66 = &[vars[0], { let __chronos_t64 = { let __chronos_t63 = &[two, b.mul(&[vars[1], vars[2]])]; b.mul(__chronos_t63) }; b.div(__chronos_t64, c_sq) }]; b.fun(__chronos_t65, __chronos_t66) }
             },
             description: "Schwarzschild radius".to_string(),
         });
@@ -249,8 +249,8 @@ impl PhysicsLaws {
             name: "P = σ*A*T^4".to_string(),
             variables: &["P", "σ", "A", "T"],
             equation: |b, vars| {
-                let t4 = b.pow(vars[3], b.int(4));
-                b.fun(b.symbol("="), &[vars[0], b.mul(&[vars[1], b.mul(&[vars[2], t4])])])
+                let t4 = { let __chronos_t67 = b.int(4); b.pow(vars[3], __chronos_t67) };
+                { let __chronos_t69 = b.symbol("="); let __chronos_t70 = &[vars[0], { let __chronos_t68 = &[vars[1], b.mul(&[vars[2], t4])]; b.mul(__chronos_t68) }]; b.fun(__chronos_t69, __chronos_t70) }
             },
             description: "Stefan-Boltzmann law".to_string(),
         });
@@ -259,7 +259,7 @@ impl PhysicsLaws {
         laws.insert("wien".to_string(), PhysicsLaw {
             name: "λ_max = b/T".to_string(),
             variables: &["λ_max", "b", "T"],
-            equation: |b, vars| b.fun(b.symbol("="), &[vars[0], b.div(vars[1], vars[2])]),
+            equation: |b, vars| { let __chronos_t71 = b.symbol("="); let __chronos_t72 = &[vars[0], b.div(vars[1], vars[2])]; b.fun(__chronos_t71, __chronos_t72) },
             description: "Wien's displacement law".to_string(),
         });
 
@@ -273,7 +273,7 @@ impl PhysicsLaws {
         let mut var_map: HashMap<&str, ExprId> = vars.iter().copied().collect();
 
         // Check all required variables
-        for var_name in law.variables {
+        for &var_name in &law.variables {
             if !var_map.contains_key(var_name) {
                 return Err(PhysicsError::MissingVariable(var_name.to_string()));
             }
@@ -333,7 +333,7 @@ pub mod lagrangian {
             for q in &self.coordinates {
                 let q_dot = chronos_core::symbol::intern(&format!("{}_dot", chronos_core::symbol::symbol_str(*q)));
                 let p = chronos_calculus::differentiate(&mut guard, self.lagrangian, q_dot);
-                let p_qdot = { let mut b = ExprBuilder::new(&mut guard); b.mul(&[p, b.var(q_dot)]) };
+                let p_qdot = { let mut b = ExprBuilder::new(&mut guard); { let __chronos_t73 = &[p, b.var(q_dot)]; b.mul(__chronos_t73) } };
                 h = { let mut b = ExprBuilder::new(&mut guard); b.add(&[h, p_qdot]) };
             }
             let mut b = ExprBuilder::new(&mut guard);
@@ -391,7 +391,7 @@ pub mod hamiltonian {
 
                 let term1 = { let mut b = ExprBuilder::new(&mut guard); b.mul(&[df_dq, dg_dp]) };
                 let term2 = { let mut b = ExprBuilder::new(&mut guard); b.mul(&[df_dp, dg_dq]) };
-                bracket = { let mut b = ExprBuilder::new(&mut guard); b.add(&[bracket, b.sub(term1, term2)]) };
+                bracket = { let mut b = ExprBuilder::new(&mut guard); { let __chronos_t74 = &[bracket, b.sub(term1, term2)]; b.add(__chronos_t74) } };
             }
             bracket
         }
@@ -420,15 +420,15 @@ pub mod electromagnetism {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
         // F = q(E + v × B)
-        builder.mul(&[q, builder.add(&[E, builder.fun(builder.symbol("cross"), &[v, B])])])
+        { let __chronos_t77 = &[q, { let __chronos_t76 = &[E, { let __chronos_t75 = builder.symbol("cross"); builder.fun(__chronos_t75, &[v, B]) }]; builder.add(__chronos_t76) }]; builder.mul(__chronos_t77) }
     }
 
     pub fn electromagnetic_tensor(interner: Arc<RwLock<Interner>>) -> ExprId {
         // F^μν = ∂^μ A^ν - ∂^ν A^μ
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
-        let dm_an = b.fun(b.symbol("∂^μ"), &[b.var(b.symbol("A^ν"))]);
-        let dn_am = b.fun(b.symbol("∂^ν"), &[b.var(b.symbol("A^μ"))]);
+        let dm_an = { let __chronos_t79 = b.symbol("∂^μ"); let __chronos_t80 = &[{ let __chronos_t78 = b.symbol("A^ν"); b.var(__chronos_t78) }]; b.fun(__chronos_t79, __chronos_t80) };
+        let dn_am = { let __chronos_t82 = b.symbol("∂^ν"); let __chronos_t83 = &[{ let __chronos_t81 = b.symbol("A^μ"); b.var(__chronos_t81) }]; b.fun(__chronos_t82, __chronos_t83) };
         b.sub(dm_an, dn_am)
     }
 }
@@ -442,36 +442,36 @@ pub mod tensor {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
         let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-        let g_ls = b.var(b.symbol("g^λσ"));
-        let d1 = b.fun(b.symbol("∂_μ"), &[b.var(b.symbol("g_νσ"))]);
-        let d2 = b.fun(b.symbol("∂_ν"), &[b.var(b.symbol("g_μσ"))]);
-        let d3 = b.fun(b.symbol("∂_σ"), &[b.var(b.symbol("g_μν"))]);
-        b.mul(&[half, g_ls, b.sub(b.add(&[d1, d2]), d3)])
+        let g_ls = { let __chronos_t84 = b.symbol("g^λσ"); b.var(__chronos_t84) };
+        let d1 = { let __chronos_t86 = b.symbol("∂_μ"); let __chronos_t87 = &[{ let __chronos_t85 = b.symbol("g_νσ"); b.var(__chronos_t85) }]; b.fun(__chronos_t86, __chronos_t87) };
+        let d2 = { let __chronos_t89 = b.symbol("∂_ν"); let __chronos_t90 = &[{ let __chronos_t88 = b.symbol("g_μσ"); b.var(__chronos_t88) }]; b.fun(__chronos_t89, __chronos_t90) };
+        let d3 = { let __chronos_t92 = b.symbol("∂_σ"); let __chronos_t93 = &[{ let __chronos_t91 = b.symbol("g_μν"); b.var(__chronos_t91) }]; b.fun(__chronos_t92, __chronos_t93) };
+        { let __chronos_t95 = &[half, g_ls, { let __chronos_t94 = b.add(&[d1, d2]); b.sub(__chronos_t94, d3) }]; b.mul(__chronos_t95) }
     }
 
     pub fn riemann_tensor(interner: Arc<RwLock<Interner>>, christoffel: ExprId) -> ExprId {
         // R^ρ_σμν = ∂_μ Γ^ρ_νσ - ∂_ν Γ^ρ_μσ + Γ^ρ_μλ Γ^λ_νσ - Γ^ρ_νλ Γ^λ_μσ
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
-        let d1 = b.fun(b.symbol("∂_μ"), &[b.var(b.symbol("Γ^ρ_νσ"))]);
-        let d2 = b.fun(b.symbol("∂_ν"), &[b.var(b.symbol("Γ^ρ_μσ"))]);
-        let t3 = b.mul(&[b.var(b.symbol("Γ^ρ_μλ")), b.var(b.symbol("Γ^λ_νσ"))]);
-        let t4 = b.mul(&[b.var(b.symbol("Γ^ρ_νλ")), b.var(b.symbol("Γ^λ_μσ"))]);
-        b.add(&[b.sub(d1, d2), b.sub(t3, t4)])
+        let d1 = { let __chronos_t97 = b.symbol("∂_μ"); let __chronos_t98 = &[{ let __chronos_t96 = b.symbol("Γ^ρ_νσ"); b.var(__chronos_t96) }]; b.fun(__chronos_t97, __chronos_t98) };
+        let d2 = { let __chronos_t100 = b.symbol("∂_ν"); let __chronos_t101 = &[{ let __chronos_t99 = b.symbol("Γ^ρ_μσ"); b.var(__chronos_t99) }]; b.fun(__chronos_t100, __chronos_t101) };
+        let t3 = { let __chronos_t104 = &[{ let __chronos_t102 = b.symbol("Γ^ρ_μλ"); b.var(__chronos_t102) }, { let __chronos_t103 = b.symbol("Γ^λ_νσ"); b.var(__chronos_t103) }]; b.mul(__chronos_t104) };
+        let t4 = { let __chronos_t107 = &[{ let __chronos_t105 = b.symbol("Γ^ρ_νλ"); b.var(__chronos_t105) }, { let __chronos_t106 = b.symbol("Γ^λ_μσ"); b.var(__chronos_t106) }]; b.mul(__chronos_t107) };
+        { let __chronos_t108 = &[b.sub(d1, d2), b.sub(t3, t4)]; b.add(__chronos_t108) }
     }
 
     pub fn ricci_tensor(interner: Arc<RwLock<Interner>>, riemann: ExprId) -> ExprId {
         // R_μν = R^λ_μλν
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
-        b.var(b.symbol("R^λ_μλν"))
+        { let __chronos_t109 = b.symbol("R^λ_μλν"); b.var(__chronos_t109) }
     }
 
     pub fn ricci_scalar(interner: Arc<RwLock<Interner>>, ricci: ExprId, metric: ExprId) -> ExprId {
         // R = g^μν R_μν
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
-        b.mul(&[b.var(b.symbol("g^μν")), b.var(b.symbol("R_μν"))])
+        { let __chronos_t112 = &[{ let __chronos_t110 = b.symbol("g^μν"); b.var(__chronos_t110) }, { let __chronos_t111 = b.symbol("R_μν"); b.var(__chronos_t111) }]; b.mul(__chronos_t112) }
     }
 
     pub fn einstein_tensor(interner: Arc<RwLock<Interner>>, ricci: ExprId, ricci_scalar: ExprId, metric: ExprId) -> ExprId {
@@ -479,7 +479,7 @@ pub mod tensor {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
         let half = b.rat(num_rational::BigRational::new(num_bigint::BigInt::from(1), num_bigint::BigInt::from(2)));
-        b.sub(b.var(b.symbol("R_μν")), b.mul(&[half, b.var(b.symbol("R")), b.var(b.symbol("g_μν"))]))
+        { let __chronos_t117 = { let __chronos_t113 = b.symbol("R_μν"); b.var(__chronos_t113) }; let __chronos_t118 = { let __chronos_t116 = &[half, { let __chronos_t114 = b.symbol("R"); b.var(__chronos_t114) }, { let __chronos_t115 = b.symbol("g_μν"); b.var(__chronos_t115) }]; b.mul(__chronos_t116) }; b.sub(__chronos_t117, __chronos_t118) }
     }
 }
 

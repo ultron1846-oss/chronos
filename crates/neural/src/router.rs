@@ -126,7 +126,7 @@ impl AiHandler for PatternHandler {
             handler_name: self.name().to_string(),
             intent: intent.clone(),
             confidence: cmd.confidence,
-            chronos_command: Some(chronos_cmd),
+            chronos_command: Some(chronos_cmd.clone()),
             explanation: Some(format!("Parsed via pattern matching: {}", chronos_cmd)),
             alternatives: vec![],
             metadata: HashMap::new(),

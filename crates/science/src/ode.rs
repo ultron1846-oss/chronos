@@ -34,14 +34,14 @@ impl ODE {
     pub fn first_order(interner: Arc<RwLock<Interner>>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let lhs = builder.deriv(builder.var(dependent), independent);
+        let lhs = { let __chronos_t1 = builder.var(dependent); builder.deriv(__chronos_t1, independent) };
         Self { lhs, rhs, dependent, independent, order: 1 }
     }
 
     pub fn second_order(interner: Arc<RwLock<Interner>>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let d1 = builder.deriv(builder.var(dependent), independent);
+        let d1 = { let __chronos_t2 = builder.var(dependent); builder.deriv(__chronos_t2, independent) };
         let lhs = builder.deriv(d1, independent);
         Self { lhs, rhs, dependent, independent, order: 2 }
     }
@@ -154,7 +154,7 @@ fn is_homogeneous(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: 
 fn solve_separable(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // ∫ dy/g(y) = ∫ f(t) dt
     let c1 = chronos_core::symbol::intern("C1");
-    let general = builder.var(builder.symbol("y")); // Placeholder
+    let general = { let __chronos_t3 = builder.symbol("y"); builder.var(__chronos_t3) }; // Placeholder
     Ok(ODESolution {
         general,
         particular: None,
@@ -167,7 +167,7 @@ fn solve_linear_first_order(interner: Arc<RwLock<Interner>>, builder: &mut ExprB
     // dy/dt + P(t)y = Q(t)
     // μ = exp(∫ P dt), y = 1/μ ∫ μQ dt
     let c1 = chronos_core::symbol::intern("C1");
-    let general = builder.var(builder.symbol("y"));
+    let general = { let __chronos_t4 = builder.symbol("y"); builder.var(__chronos_t4) };
     Ok(ODESolution {
         general,
         particular: None,
@@ -179,7 +179,7 @@ fn solve_linear_first_order(interner: Arc<RwLock<Interner>>, builder: &mut ExprB
 fn solve_exact(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t5 = builder.symbol("y"); builder.var(__chronos_t5) },
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::ExactEquation,
@@ -189,7 +189,7 @@ fn solve_exact(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: 
 fn solve_bernoulli(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t6 = builder.symbol("y"); builder.var(__chronos_t6) },
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::Bernoulli,
@@ -199,7 +199,7 @@ fn solve_bernoulli(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, o
 fn solve_homogeneous(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t7 = builder.symbol("y"); builder.var(__chronos_t7) },
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::Homogeneous,
@@ -251,7 +251,7 @@ fn solve_constant_coefficient(interner: Arc<RwLock<Interner>>, builder: &mut Exp
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t8 = builder.symbol("y"); builder.var(__chronos_t8) },
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::ConstantCoefficient,
@@ -262,7 +262,7 @@ fn solve_cauchy_euler(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t9 = builder.symbol("y"); builder.var(__chronos_t9) },
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::CauchyEuler,
@@ -273,7 +273,7 @@ fn solve_variation_of_parameters(interner: Arc<RwLock<Interner>>, builder: &mut 
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.var(builder.symbol("y")),
+        general: { let __chronos_t10 = builder.symbol("y"); builder.var(__chronos_t10) },
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::VariationOfParameters,

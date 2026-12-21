@@ -33,7 +33,7 @@ pub fn legendre_transform(interner: Arc<RwLock<Interner>>, expr_id: ExprId, var:
     let deriv = chronos_calculus::differentiate(&mut guard, expr_id, var);
     let transformed = {
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.sub(builder.mul(&[deriv, builder.var(var)]), expr_id)
+        { let __chronos_t2 = { let __chronos_t1 = &[deriv, builder.var(var)]; builder.mul(__chronos_t1) }; builder.sub(__chronos_t2, expr_id) }
     };
 
     Ok(transformed)
@@ -55,7 +55,7 @@ pub mod potentials {
         let s = parse(&interner, "S");
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.sub(u, builder.mul(&[t, s]))
+        { let __chronos_t3 = builder.mul(&[t, s]); builder.sub(u, __chronos_t3) }
     }
 
     /// Enthalpy H(S,P,N) = U + PV
@@ -65,7 +65,7 @@ pub mod potentials {
         let v = parse(&interner, "V");
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.add(&[u, builder.mul(&[p, v])])
+        { let __chronos_t4 = &[u, builder.mul(&[p, v])]; builder.add(__chronos_t4) }
     }
 
     /// Gibbs free energy G(T,P,N) = H - TS = U + PV - TS
@@ -75,7 +75,7 @@ pub mod potentials {
         let s = parse(&interner, "S");
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.sub(h, builder.mul(&[t, s]))
+        { let __chronos_t5 = builder.mul(&[t, s]); builder.sub(h, __chronos_t5) }
     }
 
     /// Grand potential Ω(T,V,μ) = U - TS - μN
@@ -87,7 +87,7 @@ pub mod potentials {
         let n = parse(&interner, "N");
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.sub(builder.sub(u, builder.mul(&[t, s])), builder.mul(&[mu, n]))
+        { let __chronos_t7 = { let __chronos_t6 = builder.mul(&[t, s]); builder.sub(u, __chronos_t6) }; let __chronos_t8 = builder.mul(&[mu, n]); builder.sub(__chronos_t7, __chronos_t8) }
     }
 
     /// Maxwell relations from exact differentials
@@ -98,15 +98,15 @@ pub mod potentials {
         // (∂S/∂P)_T = -(∂V/∂T)_P
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut b = ExprBuilder::new(&mut guard);
-        let t = b.var(b.symbol("T"));
-        let s = b.var(b.symbol("S"));
-        let p = b.var(b.symbol("P"));
-        let v = b.var(b.symbol("V"));
+        let t = { let __chronos_t9 = b.symbol("T"); b.var(__chronos_t9) };
+        let s = { let __chronos_t10 = b.symbol("S"); b.var(__chronos_t10) };
+        let p = { let __chronos_t11 = b.symbol("P"); b.var(__chronos_t11) };
+        let v = { let __chronos_t12 = b.symbol("V"); b.var(__chronos_t12) };
         vec![
-            ("(∂T/∂V)_S = -(∂P/∂S)_V".to_string(), b.fun(b.symbol("="), &[b.div(t, v), b.neg(b.div(p, s))])),
-            ("(∂T/∂P)_S = (∂V/∂S)_P".to_string(), b.fun(b.symbol("="), &[b.div(t, p), b.div(v, s)])),
-            ("(∂S/∂V)_T = (∂P/∂T)_V".to_string(), b.fun(b.symbol("="), &[b.div(s, v), b.div(p, t)])),
-            ("(∂S/∂P)_T = -(∂V/∂T)_P".to_string(), b.fun(b.symbol("="), &[b.div(s, p), b.neg(b.div(v, t))])),
+            ("(∂T/∂V)_S = -(∂P/∂S)_V".to_string(), { let __chronos_t14 = b.symbol("="); let __chronos_t15 = &[b.div(t, v), { let __chronos_t13 = b.div(p, s); b.neg(__chronos_t13) }]; b.fun(__chronos_t14, __chronos_t15) }),
+            ("(∂T/∂P)_S = (∂V/∂S)_P".to_string(), { let __chronos_t16 = b.symbol("="); let __chronos_t17 = &[b.div(t, p), b.div(v, s)]; b.fun(__chronos_t16, __chronos_t17) }),
+            ("(∂S/∂V)_T = (∂P/∂T)_V".to_string(), { let __chronos_t18 = b.symbol("="); let __chronos_t19 = &[b.div(s, v), b.div(p, t)]; b.fun(__chronos_t18, __chronos_t19) }),
+            ("(∂S/∂P)_T = -(∂V/∂T)_P".to_string(), { let __chronos_t21 = b.symbol("="); let __chronos_t22 = &[b.div(s, p), { let __chronos_t20 = b.div(v, t); b.neg(__chronos_t20) }]; b.fun(__chronos_t21, __chronos_t22) }),
         ]
     }
 }
@@ -141,38 +141,38 @@ impl EOSModel {
     pub fn equation(&self, interner: Arc<RwLock<Interner>>) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let p = builder.var(builder.symbol("P"));
-        let v = builder.var(builder.symbol("V"));
-        let t = builder.var(builder.symbol("T"));
-        let r = builder.var(builder.symbol("R"));
-        let a = builder.var(builder.symbol("a"));
-        let b = builder.var(builder.symbol("b"));
+        let p = { let __chronos_t23 = builder.symbol("P"); builder.var(__chronos_t23) };
+        let v = { let __chronos_t24 = builder.symbol("V"); builder.var(__chronos_t24) };
+        let t = { let __chronos_t25 = builder.symbol("T"); builder.var(__chronos_t25) };
+        let r = { let __chronos_t26 = builder.symbol("R"); builder.var(__chronos_t26) };
+        let a = { let __chronos_t27 = builder.symbol("a"); builder.var(__chronos_t27) };
+        let b = { let __chronos_t28 = builder.symbol("b"); builder.var(__chronos_t28) };
 
         match self {
-            EOSModel::IdealGas => builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), v)]),
-            EOSModel::VanDerWaals => builder.fun(builder.symbol("="), &[builder.add(&[p, builder.div(a, builder.mul(&[v, v]))]), builder.div(builder.mul(&[r, t]), builder.sub(v, b))]),
+            EOSModel::IdealGas => { let __chronos_t30 = builder.symbol("="); let __chronos_t31 = &[p, { let __chronos_t29 = builder.mul(&[r, t]); builder.div(__chronos_t29, v) }]; builder.fun(__chronos_t30, __chronos_t31) },
+            EOSModel::VanDerWaals => { let __chronos_t36 = builder.symbol("="); let __chronos_t37 = &[{ let __chronos_t33 = &[p, { let __chronos_t32 = builder.mul(&[v, v]); builder.div(a, __chronos_t32) }]; builder.add(__chronos_t33) }, { let __chronos_t34 = builder.mul(&[r, t]); let __chronos_t35 = builder.sub(v, b); builder.div(__chronos_t34, __chronos_t35) }]; builder.fun(__chronos_t36, __chronos_t37) },
             EOSModel::RedlichKwong => {
-                let sqrt_t = builder.fun(builder.symbol("sqrt"), &[t]);
-                builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.sub(v, b))])
+                let sqrt_t = { let __chronos_t38 = builder.symbol("sqrt"); builder.fun(__chronos_t38, &[t]) };
+                { let __chronos_t41 = builder.symbol("="); let __chronos_t42 = &[p, { let __chronos_t39 = builder.mul(&[r, t]); let __chronos_t40 = builder.sub(v, b); builder.div(__chronos_t39, __chronos_t40) }]; builder.fun(__chronos_t41, __chronos_t42) }
             }
             EOSModel::PengRobinson => {
-                let alpha = builder.var(builder.symbol("α"));
-                builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.sub(v, b))])
+                let alpha = { let __chronos_t43 = builder.symbol("α"); builder.var(__chronos_t43) };
+                { let __chronos_t46 = builder.symbol("="); let __chronos_t47 = &[p, { let __chronos_t44 = builder.mul(&[r, t]); let __chronos_t45 = builder.sub(v, b); builder.div(__chronos_t44, __chronos_t45) }]; builder.fun(__chronos_t46, __chronos_t47) }
             }
             EOSModel::SoaveRedlichKwong => {
-                let alpha = builder.var(builder.symbol("α"));
-                builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.sub(v, b))])
+                let alpha = { let __chronos_t48 = builder.symbol("α"); builder.var(__chronos_t48) };
+                { let __chronos_t51 = builder.symbol("="); let __chronos_t52 = &[p, { let __chronos_t49 = builder.mul(&[r, t]); let __chronos_t50 = builder.sub(v, b); builder.div(__chronos_t49, __chronos_t50) }]; builder.fun(__chronos_t51, __chronos_t52) }
             }
             EOSModel::Virial => {
-                let b2 = builder.var(builder.symbol("B2"));
-                let b3 = builder.var(builder.symbol("B3"));
-                builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.add(&[v, builder.add(&[builder.div(b2, v), builder.div(b3, builder.mul(&[v, v]))])]))])
+                let b2 = { let __chronos_t53 = builder.symbol("B2"); builder.var(__chronos_t53) };
+                let b3 = { let __chronos_t54 = builder.symbol("B3"); builder.var(__chronos_t54) };
+                { let __chronos_t60 = builder.symbol("="); let __chronos_t61 = &[p, { let __chronos_t58 = builder.mul(&[r, t]); let __chronos_t59 = { let __chronos_t57 = &[v, { let __chronos_t56 = &[builder.div(b2, v), { let __chronos_t55 = builder.mul(&[v, v]); builder.div(b3, __chronos_t55) }]; builder.add(__chronos_t56) }]; builder.add(__chronos_t57) }; builder.div(__chronos_t58, __chronos_t59) }]; builder.fun(__chronos_t60, __chronos_t61) }
             }
             EOSModel::Dieterici => {
-                let exp_term = builder.fun(builder.symbol("exp"), &[builder.neg(builder.div(a, builder.mul(&[r, builder.mul(&[t, v])])))]);
-                builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.sub(v, b))])
+                let exp_term = { let __chronos_t65 = builder.symbol("exp"); let __chronos_t66 = &[{ let __chronos_t64 = { let __chronos_t63 = { let __chronos_t62 = &[r, builder.mul(&[t, v])]; builder.mul(__chronos_t62) }; builder.div(a, __chronos_t63) }; builder.neg(__chronos_t64) }]; builder.fun(__chronos_t65, __chronos_t66) };
+                { let __chronos_t69 = builder.symbol("="); let __chronos_t70 = &[p, { let __chronos_t67 = builder.mul(&[r, t]); let __chronos_t68 = builder.sub(v, b); builder.div(__chronos_t67, __chronos_t68) }]; builder.fun(__chronos_t69, __chronos_t70) }
             }
-            EOSModel::Berthelot => builder.fun(builder.symbol("="), &[p, builder.div(builder.mul(&[r, t]), builder.sub(v, b))]),
+            EOSModel::Berthelot => { let __chronos_t73 = builder.symbol("="); let __chronos_t74 = &[p, { let __chronos_t71 = builder.mul(&[r, t]); let __chronos_t72 = builder.sub(v, b); builder.div(__chronos_t71, __chronos_t72) }]; builder.fun(__chronos_t73, __chronos_t74) },
         }
     }
 }
@@ -208,31 +208,31 @@ pub mod phase_equilibria {
     pub fn clapeyron(interner: Arc<RwLock<Interner>>) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let dpdt = builder.var(builder.symbol("dP/dT"));
-        let dh = builder.var(builder.symbol("ΔH"));
-        let t = builder.var(builder.symbol("T"));
-        let dv = builder.var(builder.symbol("ΔV"));
-        builder.fun(builder.symbol("="), &[dpdt, builder.div(dh, builder.mul(&[t, dv]))])
+        let dpdt = { let __chronos_t75 = builder.symbol("dP/dT"); builder.var(__chronos_t75) };
+        let dh = { let __chronos_t76 = builder.symbol("ΔH"); builder.var(__chronos_t76) };
+        let t = { let __chronos_t77 = builder.symbol("T"); builder.var(__chronos_t77) };
+        let dv = { let __chronos_t78 = builder.symbol("ΔV"); builder.var(__chronos_t78) };
+        { let __chronos_t80 = builder.symbol("="); let __chronos_t81 = &[dpdt, { let __chronos_t79 = builder.mul(&[t, dv]); builder.div(dh, __chronos_t79) }]; builder.fun(__chronos_t80, __chronos_t81) }
     }
 
     /// Clausius-Clapeyron (approximate): ln(P2/P1) = -ΔH/R (1/T2 - 1/T1)
     pub fn clausius_clapeyron(interner: Arc<RwLock<Interner>>) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let p1 = builder.var(builder.symbol("P1"));
-        let p2 = builder.var(builder.symbol("P2"));
-        let dh = builder.var(builder.symbol("ΔH"));
-        let r = builder.var(builder.symbol("R"));
-        let t1 = builder.var(builder.symbol("T1"));
-        let t2 = builder.var(builder.symbol("T2"));
-        builder.fun(builder.symbol("="), &[builder.fun(builder.symbol("ln"), &[builder.div(p2, p1)]), builder.neg(builder.div(dh, builder.mul(&[r, builder.sub(builder.div(builder.int(1), t2), builder.div(builder.int(1), t1))])))])
+        let p1 = { let __chronos_t82 = builder.symbol("P1"); builder.var(__chronos_t82) };
+        let p2 = { let __chronos_t83 = builder.symbol("P2"); builder.var(__chronos_t83) };
+        let dh = { let __chronos_t84 = builder.symbol("ΔH"); builder.var(__chronos_t84) };
+        let r = { let __chronos_t85 = builder.symbol("R"); builder.var(__chronos_t85) };
+        let t1 = { let __chronos_t86 = builder.symbol("T1"); builder.var(__chronos_t86) };
+        let t2 = { let __chronos_t87 = builder.symbol("T2"); builder.var(__chronos_t87) };
+        { let __chronos_t97 = builder.symbol("="); let __chronos_t98 = &[{ let __chronos_t88 = builder.symbol("ln"); let __chronos_t89 = &[builder.div(p2, p1)]; builder.fun(__chronos_t88, __chronos_t89) }, { let __chronos_t96 = { let __chronos_t95 = { let __chronos_t94 = &[r, { let __chronos_t92 = { let __chronos_t90 = builder.int(1); builder.div(__chronos_t90, t2) }; let __chronos_t93 = { let __chronos_t91 = builder.int(1); builder.div(__chronos_t91, t1) }; builder.sub(__chronos_t92, __chronos_t93) }]; builder.mul(__chronos_t94) }; builder.div(dh, __chronos_t95) }; builder.neg(__chronos_t96) }]; builder.fun(__chronos_t97, __chronos_t98) }
     }
 
     /// Gibbs phase rule: F = C - P + 2
     pub fn gibbs_phase_rule(interner: Arc<RwLock<Interner>>, components: ExprId, phases: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.add(&[builder.sub(components, phases), builder.int(2)])
+        { let __chronos_t99 = &[builder.sub(components, phases), builder.int(2)]; builder.add(__chronos_t99) }
     }
 
     /// Chemical potential equality at equilibrium: μ₁ = μ₂ = ...
@@ -241,7 +241,7 @@ pub mod phase_equilibria {
         let mut builder = ExprBuilder::new(&mut guard);
         let mut eqs = Vec::new();
         for i in 1..mus.len() {
-            eqs.push(builder.fun(builder.symbol("="), &[mus[0], mus[i]]));
+            eqs.push({ let __chronos_t100 = builder.symbol("="); builder.fun(__chronos_t100, &[mus[0], mus[i]]) });
         }
         eqs
     }
@@ -250,8 +250,8 @@ pub mod phase_equilibria {
     pub fn lever_rule(interner: Arc<RwLock<Interner>>, x: ExprId, x1: ExprId, x2: ExprId) -> (ExprId, ExprId) {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let f1 = builder.div(builder.sub(x2, x), builder.sub(x2, x1));
-        let f2 = builder.div(builder.sub(x, x1), builder.sub(x2, x1));
+        let f1 = { let __chronos_t101 = builder.sub(x2, x); let __chronos_t102 = builder.sub(x2, x1); builder.div(__chronos_t101, __chronos_t102) };
+        let f2 = { let __chronos_t103 = builder.sub(x, x1); let __chronos_t104 = builder.sub(x2, x1); builder.div(__chronos_t103, __chronos_t104) };
         (f1, f2)
     }
 }
@@ -264,7 +264,7 @@ pub mod cycles {
     pub fn carnot_efficiency(interner: Arc<RwLock<Interner>>, tc: ExprId, th: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.sub(builder.int(1), builder.div(tc, th))
+        { let __chronos_t105 = builder.int(1); let __chronos_t106 = builder.div(tc, th); builder.sub(__chronos_t105, __chronos_t106) }
     }
 
     /// Otto cycle efficiency: η = 1 - 1/r^(γ-1)
@@ -272,7 +272,7 @@ pub mod cycles {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
         let one = builder.int(1);
-        builder.sub(one, builder.pow(builder.div(one, r), builder.sub(gamma, one)))
+        { let __chronos_t109 = { let __chronos_t107 = builder.div(one, r); let __chronos_t108 = builder.sub(gamma, one); builder.pow(__chronos_t107, __chronos_t108) }; builder.sub(one, __chronos_t109) }
     }
 
     /// Brayton cycle efficiency: η = 1 - 1/r_p^((γ-1)/γ)
@@ -280,8 +280,8 @@ pub mod cycles {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
         let one = builder.int(1);
-        let exp = builder.div(builder.sub(gamma, one), gamma);
-        builder.sub(one, builder.pow(builder.div(one, rp), exp))
+        let exp = { let __chronos_t110 = builder.sub(gamma, one); builder.div(__chronos_t110, gamma) };
+        { let __chronos_t112 = { let __chronos_t111 = builder.div(one, rp); builder.pow(__chronos_t111, exp) }; builder.sub(one, __chronos_t112) }
     }
 
     /// Rankine cycle (simplified)
@@ -291,7 +291,7 @@ pub mod cycles {
         let w_turbine = builder.sub(h1, h2);
         let w_pump = builder.sub(h4, h3);
         let q_in = builder.sub(h1, h4);
-        builder.div(builder.sub(w_turbine, w_pump), q_in)
+        { let __chronos_t113 = builder.sub(w_turbine, w_pump); builder.div(__chronos_t113, q_in) }
     }
 }
 
@@ -303,11 +303,11 @@ pub mod heat_capacity {
     pub fn cp_minus_cv(interner: Arc<RwLock<Interner>>) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let t = builder.var(builder.symbol("T"));
-        let v = builder.var(builder.symbol("V"));
-        let alpha = builder.var(builder.symbol("α"));
-        let kappa = builder.var(builder.symbol("κ_T"));
-        builder.div(builder.mul(&[t, builder.mul(&[v, builder.mul(&[alpha, alpha])])]), kappa)
+        let t = { let __chronos_t114 = builder.symbol("T"); builder.var(__chronos_t114) };
+        let v = { let __chronos_t115 = builder.symbol("V"); builder.var(__chronos_t115) };
+        let alpha = { let __chronos_t116 = builder.symbol("α"); builder.var(__chronos_t116) };
+        let kappa = { let __chronos_t117 = builder.symbol("κ_T"); builder.var(__chronos_t117) };
+        { let __chronos_t120 = { let __chronos_t119 = &[t, { let __chronos_t118 = &[v, builder.mul(&[alpha, alpha])]; builder.mul(__chronos_t118) }]; builder.mul(__chronos_t119) }; builder.div(__chronos_t120, kappa) }
     }
 
     /// Debye model for heat capacity
@@ -315,7 +315,7 @@ pub mod heat_capacity {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
         // Cv = 9R (T/θ_D)³ ∫_0^{θ_D/T} x⁴eˣ/(eˣ-1)² dx
-        builder.var(builder.symbol("9R (T/θ_D)³ ∫..."))
+        { let __chronos_t121 = builder.symbol("9R (T/θ_D)³ ∫..."); builder.var(__chronos_t121) }
     }
 
     /// Einstein model
@@ -323,7 +323,7 @@ pub mod heat_capacity {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
         // Cv = 3R (θ_E/T)² e^{θ_E/T} / (e^{θ_E/T} - 1)²
-        builder.var(builder.symbol("3R (θ_E/T)² e^{θ_E/T}/(e^{θ_E/T}-1)²"))
+        { let __chronos_t122 = builder.symbol("3R (θ_E/T)² e^{θ_E/T}/(e^{θ_E/T}-1)²"); builder.var(__chronos_t122) }
     }
 }
 
@@ -337,7 +337,7 @@ pub mod statistical {
         let mut builder = ExprBuilder::new(&mut guard);
         let mut z = builder.int(0);
         for e in energies {
-            z = builder.add(&[z, builder.fun(builder.symbol("exp"), &[builder.neg(builder.mul(&[beta, *e]))])]);
+            z = { let __chronos_t126 = &[z, { let __chronos_t124 = builder.symbol("exp"); let __chronos_t125 = &[{ let __chronos_t123 = builder.mul(&[beta, *e]); builder.neg(__chronos_t123) }]; builder.fun(__chronos_t124, __chronos_t125) }]; builder.add(__chronos_t126) };
         }
         z
     }
@@ -346,42 +346,42 @@ pub mod statistical {
     pub fn boltzmann_probability(interner: Arc<RwLock<Interner>>, energy: ExprId, z: ExprId, beta: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        builder.div(builder.fun(builder.symbol("exp"), &[builder.neg(builder.mul(&[beta, energy]))]), z)
+        { let __chronos_t130 = { let __chronos_t128 = builder.symbol("exp"); let __chronos_t129 = &[{ let __chronos_t127 = builder.mul(&[beta, energy]); builder.neg(__chronos_t127) }]; builder.fun(__chronos_t128, __chronos_t129) }; builder.div(__chronos_t130, z) }
     }
 
     /// Free energy from partition function: F = -kT ln Z
     pub fn free_energy_from_z(interner: Arc<RwLock<Interner>>, z: ExprId, t: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let k = builder.var(builder.symbol("k_B"));
-        builder.neg(builder.mul(&[k, builder.mul(&[t, builder.fun(builder.symbol("ln"), &[z])])]))
+        let k = { let __chronos_t131 = builder.symbol("k_B"); builder.var(__chronos_t131) };
+        { let __chronos_t135 = { let __chronos_t134 = &[k, { let __chronos_t133 = &[t, { let __chronos_t132 = builder.symbol("ln"); builder.fun(__chronos_t132, &[z]) }]; builder.mul(__chronos_t133) }]; builder.mul(__chronos_t134) }; builder.neg(__chronos_t135) }
     }
 
     /// Entropy: S = k(ln Z + βU)
     pub fn entropy_from_z(interner: Arc<RwLock<Interner>>, z: ExprId, u: ExprId, t: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let k = builder.var(builder.symbol("k_B"));
-        let beta = builder.div(builder.int(1), builder.mul(&[k, t]));
-        builder.mul(&[k, builder.add(&[builder.fun(builder.symbol("ln"), &[z]), builder.mul(&[beta, u])])])
+        let k = { let __chronos_t136 = builder.symbol("k_B"); builder.var(__chronos_t136) };
+        let beta = { let __chronos_t137 = builder.int(1); let __chronos_t138 = builder.mul(&[k, t]); builder.div(__chronos_t137, __chronos_t138) };
+        { let __chronos_t141 = &[k, { let __chronos_t140 = &[{ let __chronos_t139 = builder.symbol("ln"); builder.fun(__chronos_t139, &[z]) }, builder.mul(&[beta, u])]; builder.add(__chronos_t140) }]; builder.mul(__chronos_t141) }
     }
 
     /// Fermi-Dirac distribution
     pub fn fermi_dirac(interner: Arc<RwLock<Interner>>, e: ExprId, mu: ExprId, t: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let k = builder.var(builder.symbol("k_B"));
-        let beta = builder.div(builder.int(1), builder.mul(&[k, t]));
-        builder.div(builder.int(1), builder.add(&[builder.int(1), builder.fun(builder.symbol("exp"), &[builder.mul(&[beta, builder.sub(e, mu)])])]))
+        let k = { let __chronos_t142 = builder.symbol("k_B"); builder.var(__chronos_t142) };
+        let beta = { let __chronos_t143 = builder.int(1); let __chronos_t144 = builder.mul(&[k, t]); builder.div(__chronos_t143, __chronos_t144) };
+        { let __chronos_t149 = builder.int(1); let __chronos_t150 = { let __chronos_t148 = &[builder.int(1), { let __chronos_t146 = builder.symbol("exp"); let __chronos_t147 = &[{ let __chronos_t145 = &[beta, builder.sub(e, mu)]; builder.mul(__chronos_t145) }]; builder.fun(__chronos_t146, __chronos_t147) }]; builder.add(__chronos_t148) }; builder.div(__chronos_t149, __chronos_t150) }
     }
 
     /// Bose-Einstein distribution
     pub fn bose_einstein(interner: Arc<RwLock<Interner>>, e: ExprId, mu: ExprId, t: ExprId) -> ExprId {
         let mut guard = interner.write().expect("interner lock poisoned");
         let mut builder = ExprBuilder::new(&mut guard);
-        let k = builder.var(builder.symbol("k_B"));
-        let beta = builder.div(builder.int(1), builder.mul(&[k, t]));
-        builder.div(builder.int(1), builder.sub(builder.fun(builder.symbol("exp"), &[builder.mul(&[beta, builder.sub(e, mu)])]), builder.int(1)))
+        let k = { let __chronos_t151 = builder.symbol("k_B"); builder.var(__chronos_t151) };
+        let beta = { let __chronos_t152 = builder.int(1); let __chronos_t153 = builder.mul(&[k, t]); builder.div(__chronos_t152, __chronos_t153) };
+        { let __chronos_t159 = builder.int(1); let __chronos_t160 = { let __chronos_t157 = { let __chronos_t155 = builder.symbol("exp"); let __chronos_t156 = &[{ let __chronos_t154 = &[beta, builder.sub(e, mu)]; builder.mul(__chronos_t154) }]; builder.fun(__chronos_t155, __chronos_t156) }; let __chronos_t158 = builder.int(1); builder.sub(__chronos_t157, __chronos_t158) }; builder.div(__chronos_t159, __chronos_t160) }
     }
 }
 
