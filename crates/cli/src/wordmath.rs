@@ -270,6 +270,22 @@ fn number_after(toks: &[String], keyword: &str) -> Option<f64> {
     next_number_from(toks, idx + 1).map(|(v, _)| v)
 }
 
+/// Number after `keyword`, preferring the "<keyword> ... is <n>"
+/// form so "sum of two numbers is 20" yields 20, not 2.
+fn number_after_is(toks: &[String], keyword: &str) -> Option<f64> {
+    let idx = toks.iter().position(|t| t == keyword)?;
+    let mut i = idx + 1;
+    while i < toks.len() && i <= idx + 6 {
+        if toks[i] == "is" || toks[i] == "equals" {
+            if let Some((v, _)) = next_number_from(toks, i + 1) {
+                return Some(v);
+            }
+        }
+        i += 1;
+    }
+    next_number_from(toks, idx + 1).map(|(v, _)| v)
+}
+
 /// All numbers appearing in the token stream, in order.
 fn all_numbers(toks: &[String]) -> Vec<f64> {
     let mut out = Vec::new();
@@ -1429,8 +1445,8 @@ fn finance_answer(toks: &[String]) -> Option<String> {
 fn algebra_answer(toks: &[String]) -> Option<String> {
     // Sum & product.
     if has(toks, "sum") && has(toks, "product") {
-        let s = number_after(toks, "sum");
-        let p = number_after(toks, "product");
+        let s = number_after_is(toks, "sum");
+        let p = number_after_is(toks, "product");
         if let (Some(s), Some(p)) = (s, p) {
             let disc = s * s - 4.0 * p;
             if disc < 0.0 {
@@ -1461,8 +1477,8 @@ fn algebra_answer(toks: &[String]) -> Option<String> {
 
     // Sum & difference.
     if has(toks, "sum") && has(toks, "difference") {
-        let s = number_after(toks, "sum");
-        let d = number_after(toks, "difference");
+        let s = number_after_is(toks, "sum");
+        let d = number_after_is(toks, "difference");
         if let (Some(s), Some(d)) = (s, d) {
             let big = (s + d) / 2.0;
             let small = (s - d) / 2.0;
@@ -1493,7 +1509,7 @@ fn algebra_answer(toks: &[String]) -> Option<String> {
             toks.iter()
                 .position(|t| t == "older")
                 .and_then(|idx| value_ending_before(toks, idx.saturating_sub(1))),
-            number_after(toks, "sum"),
+            number_after_is(toks, "sum"),
         ) {
             let younger = (s - k) / 2.0;
             return Some(format!(
