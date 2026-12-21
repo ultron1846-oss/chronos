@@ -219,14 +219,16 @@ impl FourierMotzkin {
         let new_rhs = LinArithExpr::Const(BigRational::zero());
 
         // Relation: if both are ≥, result is ≥
+        // Both multipliers are positive (pos_coeff > 0, -neg_coeff > 0),
+        // so strictness propagates: the sum is strict iff either side is.
+        // Eq combined with any inequality yields that inequality.
         let relation = match (pos.relation, neg.relation) {
             (Relation::Ge, Relation::Ge) => Relation::Ge,
-            (Relation::Gt, Relation::Ge) => Relation::Gt,
-            (Relation::Ge, Relation::Gt) => Relation::Gt,
+            (Relation::Gt, Relation::Ge) | (Relation::Ge, Relation::Gt) | (Relation::Gt, Relation::Gt) => Relation::Gt,
             (Relation::Le, Relation::Le) => Relation::Le,
-            (Relation::Lt, Relation::Le) => Relation::Lt,
-            (Relation::Le, Relation::Lt) => Relation::Lt,
+            (Relation::Lt, Relation::Le) | (Relation::Le, Relation::Lt) | (Relation::Lt, Relation::Lt) => Relation::Lt,
             (Relation::Eq, Relation::Eq) => Relation::Eq,
+            (Relation::Eq, r) | (r, Relation::Eq) => r,
             _ => return Err("Incompatible relations".to_string()),
         };
 
@@ -235,38 +237,65 @@ impl FourierMotzkin {
 }
 
 impl LinIneq {
-    /// Evaluate a variable-free linear expression to a constant.
-    /// Fourier-Motzkin combinations produce un-folded forms like
-    /// `1 * (-x + 0) + 1 * (x + 0)`, so contradiction detection must
-    /// evaluate constant expressions rather than match on `Const`.
-    fn const_value(expr: &LinArithExpr) -> Option<BigRational> {
+    /// Collect a linear expression into (constant, [(var, coeff)]),
+    /// merging duplicate variables. Fourier-Motzkin combinations
+    /// leave un-folded forms like `1 * (-x + 0) + 1 * (x + 0)`, so
+    /// contradiction detection must cancel variables algebraically
+    /// rather than only recognizing literal `Const` sides.
+    fn linear_form(expr: &LinArithExpr) -> (BigRational, Vec<(SymbolId, BigRational)>) {
         match expr {
-            LinArithExpr::Var(_) => None,
-            LinArithExpr::Const(c) => Some(c.clone()),
+            LinArithExpr::Var(v) => (BigRational::zero(), vec![(*v, BigRational::one())]),
+            LinArithExpr::Const(c) => (c.clone(), Vec::new()),
             LinArithExpr::Add(args) => {
-                let mut sum = BigRational::zero();
+                let mut constant = BigRational::zero();
+                let mut coeffs: Vec<(SymbolId, BigRational)> = Vec::new();
                 for a in args {
-                    sum += Self::const_value(a)?;
+                    let (c, cs) = Self::linear_form(a);
+                    constant += c;
+                    Self::merge_coeffs(&mut coeffs, cs);
                 }
-                Some(sum)
+                (constant, coeffs)
             }
-            LinArithExpr::Mul(s, e) => Some(s.clone() * Self::const_value(e)?),
+            LinArithExpr::Mul(s, e) => {
+                let (c, cs) = Self::linear_form(e);
+                let scaled = cs.into_iter().map(|(v, k)| (v, s.clone() * k)).collect();
+                (s.clone() * c, scaled)
+            }
+        }
+    }
+
+    fn merge_coeffs(target: &mut Vec<(SymbolId, BigRational)>, src: Vec<(SymbolId, BigRational)>) {
+        for (v, k) in src {
+            if let Some(entry) = target.iter_mut().find(|(tv, _)| *tv == v) {
+                entry.1 += k;
+            } else {
+                target.push((v, k));
+            }
         }
     }
 
     fn is_contradiction(&self) -> bool {
-        // Check if inequality is of form 0 < 0, 1 ≤ 0, etc.
-        if let (Some(l), Some(r)) = (Self::const_value(&self.lhs), Self::const_value(&self.rhs)) {
-            match self.relation {
-                Relation::Eq => l != r,
-                Relation::Ne => l == r,
-                Relation::Lt => l >= r,
-                Relation::Le => l > r,
-                Relation::Gt => l <= r,
-                Relation::Ge => l < r,
-            }
-        } else {
-            false
+        // Reduce lhs - rhs to a linear form; it is a contradiction
+        // iff every variable coefficient cancels to zero and the
+        // remaining constant inequality is false.
+        let (lc, lcs) = Self::linear_form(&self.lhs);
+        let (rc, rcs) = Self::linear_form(&self.rhs);
+        let mut coeffs = lcs;
+        Self::merge_coeffs(
+            &mut coeffs,
+            rcs.into_iter().map(|(v, k)| (v, -k)).collect(),
+        );
+        if coeffs.iter().any(|(_, k)| *k != BigRational::zero()) {
+            return false;
+        }
+        let diff = lc - rc;
+        match self.relation {
+            Relation::Eq => diff != BigRational::zero(),
+            Relation::Ne => diff == BigRational::zero(),
+            Relation::Lt => diff >= BigRational::zero(),
+            Relation::Le => diff > BigRational::zero(),
+            Relation::Gt => diff <= BigRational::zero(),
+            Relation::Ge => diff < BigRational::zero(),
         }
     }
 }
