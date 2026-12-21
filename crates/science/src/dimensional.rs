@@ -350,7 +350,7 @@ mod tests {
     fn test_dimension_arithmetic() {
         let len = Dimension::length();
         let time = Dimension::time();
-        let speed = len / time;
+        let speed = len / time.clone();
         assert_eq!(speed.power(BaseDimension::Length), 1);
         assert_eq!(speed.power(BaseDimension::Time), -1);
 
@@ -364,8 +364,10 @@ mod tests {
         let mut interner = Interner::new();
         let expr = {
             let mut builder = ExprBuilder::new(&mut interner);
-            let x_id = builder.var(builder.symbol("x"));
-            let t_id = builder.var(builder.symbol("t"));
+            let xs = builder.symbol("x");
+            let ts = builder.symbol("t");
+            let x_id = builder.var(xs);
+            let t_id = builder.var(ts);
             builder.div(x_id, t_id)
         };
         let mut dim = DimensionalAnalysis::new(Arc::new(RwLock::new(interner)));

@@ -516,7 +516,7 @@ mod tests {
         let laws = PhysicsLaws::new(Arc::clone(&interner));
         let list = laws.list_laws();
         assert!(list.len() > 15);
-        assert!(list.iter().any(|(k, _)| k == "f=ma"));
-        assert!(list.iter().any(|(k, _)| k == "e=mc^2"));
+        assert!(list.iter().any(|(k, _)| *k == "f=ma"));
+        assert!(list.iter().any(|(k, _)| *k == "e=mc^2"));
     }
 }
