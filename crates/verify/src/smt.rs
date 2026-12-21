@@ -288,7 +288,7 @@ mod tests {
                 chronos_core::symbol::intern(">"),
                 smallvec::smallvec![
                     interner.intern(chronos_core::Expr::Var(x)),
-                    interner.intern(chronos_core::Expr::Int(num_bigint::BigInt::zero())),
+                    interner.intern(chronos_core::Expr::Int(num_bigint::BigInt::from(0))),
                 ],
             ))),
         ];

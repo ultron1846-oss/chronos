@@ -25,10 +25,12 @@ fn test_proof_builder_add_have_and_goal() {
 
     let x = intern("x");
     let y = intern("y");
-    let expr = expr_builder.add(&[expr_builder.var(x), expr_builder.var(y)]);
+    let vx = expr_builder.var(x);
+    let vy = expr_builder.var(y);
+    let expr = expr_builder.add(&[vx, vy]);
     let eq = expr_builder.fun(
         intern("="),
-        &[expr, expr_builder.add(&[expr_builder.var(y), expr_builder.var(x)])],
+        &[expr, expr_builder.add(&[vy, vx])],
     );
 
     builder.have("h1", eq);

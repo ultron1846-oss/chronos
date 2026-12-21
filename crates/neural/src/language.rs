@@ -185,10 +185,11 @@ impl LanguageEngine {
                 .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
         ];
 
-        let outputs = model
+        let mut session = model
             .session
             .lock()
-            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?
+            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
+        let outputs = session
             .run(inputs)
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 

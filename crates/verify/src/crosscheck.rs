@@ -343,7 +343,9 @@ mod tests {
             let mut b = ExprBuilder::new(&mut interner);
             let x = b.var(intern("x"));
             let y = b.var(intern("y"));
-            b.add(&[b.mul(&[x, b.int(2)]), y]) // 2*x + y
+            let two = b.int(2);
+            let two_x = b.mul(&[x, two]);
+            b.add(&[two_x, y]) // 2*x + y
         };
 
         // x := 3  =>  2*3 + y; unsubstituted y evaluates to 0.
