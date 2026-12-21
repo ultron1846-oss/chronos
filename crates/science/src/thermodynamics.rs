@@ -417,7 +417,7 @@ mod tests {
         let interner = Arc::new(RwLock::new(Interner::new()));
         let ideal = EOSModel::IdealGas.equation(Arc::clone(&interner));
         let ideal_str = chronos_core::pretty::to_ascii(&interner.read().expect("interner lock poisoned"), ideal);
-        assert!(ideal_str.contains("R * T"));
+        assert!(ideal_str.contains("T * R")); // canonical factor order (sorted by ExprId)
 
         let vdw = EOSModel::VanDerWaals.equation(Arc::clone(&interner));
         let vdw_str = chronos_core::pretty::to_ascii(&interner.read().expect("interner lock poisoned"), vdw);

@@ -357,6 +357,19 @@ impl UnitSystem {
     }
 
     pub fn convert(&self, value: f64, from: &str, to: &str) -> Result<f64, UnitError> {
+        // Temperature symbols "C"/"F" are ambiguous in the unit table
+        // (Coulomb/Farad claim them), so resolve conversions between
+        // temperature units before the generic dimension check.
+        let temperature_unit = |s: &str| match s.trim() {
+            "K" => Some(Unit::Kelvin),
+            "C" | "°C" => Some(Unit::Celsius),
+            "F" | "°F" => Some(Unit::Fahrenheit),
+            _ => None,
+        };
+        if let (Some(fu), Some(tu)) = (temperature_unit(from), temperature_unit(to)) {
+            return self.convert_temperature(value, fu, tu, 1.0, 1.0);
+        }
+
         let (from_factor, from_unit) = self.parse_unit(from)?;
         let (to_factor, to_unit) = self.parse_unit(to)?;
 
@@ -391,7 +404,7 @@ impl UnitSystem {
         let result = match to {
             Unit::Kelvin => kelvin / to_factor,
             Unit::Celsius => (kelvin - 273.15) / to_factor,
-            Unit::Fahrenheit => (kelvin - 273.15) * 9.0/5.0 + 32.0 / to_factor,
+            Unit::Fahrenheit => ((kelvin - 273.15) * 9.0/5.0 + 32.0) / to_factor,
             _ => return Err(UnitError::TemperatureOffset),
         };
 

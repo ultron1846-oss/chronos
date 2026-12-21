@@ -1,8 +1,9 @@
 // ASCII math grammar for pest parser
 
 expression = { term ~ (add_sub ~ term)* }
-term = { factor ~ (mul_div ~ factor)* }
-factor = { power }
+term = { unary ~ (mul_div ~ unary)* }
+unary = { sign? ~ power }
+sign = @{ "-" | "+" }
 power = { atom ~ (power_op ~ atom)? }
 atom = { number | function | derivative | integral | limit | variable | group | matrix | piecewise }
 

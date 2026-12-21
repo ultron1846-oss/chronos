@@ -49,6 +49,28 @@ impl Species {
     }
 }
 
+/// Parse a charge spec at `chars[*i..]`: optional sign and magnitude
+/// digits in any order (`+`, `-`, `2-`, `2+`, `+2`). Consumes the
+/// spec; magnitude defaults to 1 when no digits are present.
+fn parse_charge(chars: &[char], i: &mut usize) -> i32 {
+    let mut sign = 1;
+    let mut num = 0;
+    let mut seen_digit = false;
+    while *i < chars.len() {
+        match chars[*i] {
+            '+' => sign = 1,
+            '-' => sign = -1,
+            c if c.is_ascii_digit() => {
+                num = num * 10 + (c as u8 - b'0') as i32;
+                seen_digit = true;
+            }
+            _ => break,
+        }
+        *i += 1;
+    }
+    sign * if seen_digit { num } else { 1 }
+}
+
 fn parse_formula(formula: &str) -> Result<(HashMap<String, i32>, i32), ChemistryError> {
     let mut composition = HashMap::new();
     let mut charge = 0;
@@ -56,21 +78,15 @@ fn parse_formula(formula: &str) -> Result<(HashMap<String, i32>, i32), Chemistry
     let chars: Vec<char> = formula.chars().collect();
 
     while i < chars.len() {
-        if chars[i] == '^' {
-            // Charge notation: ^+ or ^- or ^2+
+        if chars[i] == '^' || chars[i] == '_' {
+            // Charge notation: ^+, ^-, ^2-, ^2+, or name form _2-
             i += 1;
-            let mut sign = 1;
-            if i < chars.len() && (chars[i] == '+' || chars[i] == '-') {
-                if chars[i] == '-' { sign = -1; }
-                i += 1;
-            }
-            let mut num = 0;
-            while i < chars.len() && chars[i].is_ascii_digit() {
-                num = num * 10 + (chars[i] as u8 - b'0') as i32;
-                i += 1;
-            }
-            if num == 0 { num = 1; }
-            charge = sign * num;
+            charge = parse_charge(&chars, &mut i);
+            continue;
+        }
+        if chars[i] == '+' || chars[i] == '-' {
+            // Bare charge suffix: H+, OH-, HCO3-
+            charge = parse_charge(&chars, &mut i);
             continue;
         }
 

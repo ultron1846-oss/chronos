@@ -5,7 +5,7 @@ use pest::Parser;
 use pest::Parser as PestParser;
 use pest::iterators::Pair;
 use pest_derive::Parser;
-use chronos_core::{ExprBuilder, ExprId, Interner, SymbolId};
+use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId};
 
 #[derive(Parser)]
 #[grammar = "ascii.pest"]
@@ -57,7 +57,27 @@ impl AsciiParser {
                 }
                 Ok(first)
             }
-            Rule::factor => Self::parse_pair(builder, pair.into_inner().next().unwrap()),
+            Rule::unary => {
+                let mut pairs = pair.into_inner();
+                let first = pairs.next().unwrap();
+                if first.as_rule() == Rule::sign {
+                    let negative = first.as_str().trim() == "-";
+                    let inner = Self::parse_pair(builder, pairs.next().unwrap())?;
+                    if !negative {
+                        return Ok(inner);
+                    }
+                    // Fold negation into numeric literals (-3 stays Int(-3);
+                    // --x cancels) rather than wrapping in Neg.
+                    return Ok(match builder.interner().get(inner).clone() {
+                        Expr::Int(n) => builder.int(-n),
+                        Expr::Rat(r) => builder.rat(-r),
+                        Expr::Float(f) => builder.float(-f.0),
+                        Expr::Neg(e) => e,
+                        _ => builder.neg(inner),
+                    });
+                }
+                Self::parse_pair(builder, first)
+            }
             Rule::power => {
                 let mut pairs = pair.into_inner();
                 let base = Self::parse_pair(builder, pairs.next().unwrap())?;

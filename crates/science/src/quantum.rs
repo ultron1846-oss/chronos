@@ -112,19 +112,21 @@ pub mod dirac {
 /// Commutator [A, B] = AB - BA
 pub fn commutator(interner: Arc<RwLock<Interner>>, a: ExprId, b: ExprId) -> ExprId {
     let mut guard = interner.write().expect("interner lock poisoned");
-    let mut builder = ExprBuilder::new(&mut guard);
-    let ab = builder.mul(&[a, b]);
-    let ba = builder.mul(&[b, a]);
-    builder.sub(ab, ba)
+    // Operators do not commute: intern products in operand order.
+    // (ExprBuilder::mul sorts factors into commutative canonical form,
+    // which would collapse AB and BA into the same expression.)
+    let ab = guard.intern(Expr::Mul(vec![a, b].into_iter().collect()));
+    let ba = guard.intern(Expr::Mul(vec![b, a].into_iter().collect()));
+    guard.intern(Expr::Sub(ab, ba))
 }
 
 /// Anti-commutator {A, B} = AB + BA
 pub fn anticommutator(interner: Arc<RwLock<Interner>>, a: ExprId, b: ExprId) -> ExprId {
     let mut guard = interner.write().expect("interner lock poisoned");
-    let mut builder = ExprBuilder::new(&mut guard);
-    let ab = builder.mul(&[a, b]);
-    let ba = builder.mul(&[b, a]);
-    builder.add(&[ab, ba])
+    // See commutator: preserve operator order, no factor sorting.
+    let ab = guard.intern(Expr::Mul(vec![a, b].into_iter().collect()));
+    let ba = guard.intern(Expr::Mul(vec![b, a].into_iter().collect()));
+    guard.intern(Expr::Add(vec![ab, ba].into_iter().collect()))
 }
 
 /// Canonical commutation relations
