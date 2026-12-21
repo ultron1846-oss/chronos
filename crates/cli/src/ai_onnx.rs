@@ -1,6 +1,6 @@
 //! Native ONNX commander: a small existing instruct model run locally.
 //!
-//! Loads an INT4 ONNX chat model (SmolLM2-135M-Instruct by default — see
+//! Loads an INT4 ONNX chat model (Qwen2.5-1.5B-Instruct by default — see
 //! `scripts/download-ai-model.sh`) together with its `tokenizer.json`,
 //! formats a ChatML prompt, and generates greedily, token by token,
 //! until EOS, a complete JSON object, or `MAX_NEW_TOKENS`.
@@ -18,7 +18,7 @@
 //! Scope notes, honestly:
 //! - Exports that *require* `past_key_values` inputs are supported via
 //!   KV mode above; the empty-past shape's kv-heads/head-dim come from
-//!   SmolLM2-135M defaults (3 × 64), overridable with
+//!   Qwen2.5-1.5B defaults (2 × 128), overridable with
 //!   `CHRONOS_AI_KV_HEADS` / `CHRONOS_AI_HEAD_DIM` for other models
 //!   (layer count is read from the graph's input names).
 //! - Lives in the CLI crate (feature `ai`) rather than
@@ -43,9 +43,10 @@ const BRAIN_MAX_NEW_TOKENS: usize = 256;
 /// `<|im_end|>`; older exports use `<|end_of_text|>` or `</s>`.
 const EOS_CANDIDATES: [&str; 4] = ["<|im_end|>", "<|end_of_text|>", "</s>", "<eos>"];
 
-/// SmolLM2-135M defaults for empty KV-cache tensor shapes.
-const DEFAULT_KV_HEADS: usize = 3;
-const DEFAULT_HEAD_DIM: usize = 64;
+/// Qwen2.5-1.5B defaults for empty KV-cache tensor shapes
+/// (num_key_value_heads = 2, head_dim = 128).
+const DEFAULT_KV_HEADS: usize = 2;
+const DEFAULT_HEAD_DIM: usize = 128;
 
 #[derive(Debug, Error)]
 pub enum CommanderError {

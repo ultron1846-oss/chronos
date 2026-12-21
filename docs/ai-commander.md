@@ -14,22 +14,22 @@ you ──► small ONNX model ──► {"action":"differentiate","expr":"x^3",
 
 ## The model
 
-Default: **SmolLM2-135M-Instruct**, INT4 ONNX, ~80 MB
-(Hugging Face: `HuggingFaceTB/SmolLM2-135M-Instruct`; the script below
+Default: **Qwen2.5-1.5B-Instruct**, INT4 ONNX, ~1 GB
+(Hugging Face: `Qwen/Qwen2.5-1.5B-Instruct`; the script below
 fetches the `onnx-community` ONNX mirror for the weights and the
 upstream repo's `tokenizer.json`, whose format the `tokenizers` crate
-accepts). It's the smallest model already named in
-`crates/neural/src/local_ai.rs` (`LocalModelType::SmolLM2_135M`).
+accepts).
 
 Any compatible INT4 ONNX chat export works — inputs `input_ids` +
-`attention_mask`, output `logits` — e.g. Qwen2.5-0.5B-Instruct ONNX
-(~300 MB, noticeably better at following the JSON format). Point Chronos at
-your files with the env vars below.
+`attention_mask`, output `logits` — e.g. SmolLM2-135M-Instruct ONNX
+(~80 MB; very fast, weaker at following the JSON format) or
+Qwen2.5-3B-Instruct for more quality. Point Chronos at your files with
+the env vars below.
 
 ## Getting it
 
 ```bash
-scripts/download-ai-model.sh   # → models/smollm2-135m-int4.onnx + tokenizer
+scripts/download-ai-model.sh   # → models/qwen2.5-1.5b-int4.onnx + tokenizer
 cargo build -p chronos-cli --features ai
 ```
 
@@ -49,8 +49,8 @@ chronos repl    # then:  :ai integrate sin(x) dx
 
 | Env var | Purpose | Default |
 | --- | --- | --- |
-| `CHRONOS_AI_MODEL` | Path to the `.onnx` model | `models/smollm2-135m-int4.onnx` |
-| `CHRONOS_AI_TOKENIZER` | Path to `tokenizer.json` | `models/smollm2-135m-tokenizer.json` |
+| `CHRONOS_AI_MODEL` | Path to the `.onnx` model | `models/qwen2.5-1.5b-int4.onnx` |
+| `CHRONOS_AI_TOKENIZER` | Path to `tokenizer.json` | `models/qwen2.5-1.5b-tokenizer.json` |
 
 Paths are relative to the directory you run `chronos` from.
 
@@ -85,16 +85,16 @@ plus a line telling you the local AI was unavailable and why.
 ## Limitations (honest list)
 
 - **Speed**: capped at 96 new tokens. Exports with a KV cache
-  (`past_key_values` inputs, like the default SmolLM2 export) decode
+  (`past_key_values` inputs, like the default Qwen2.5 export) decode
   incrementally; plain exports without past inputs fall back to
-  re-feeding the full sequence each step. On CPU a 135M model answers
-  in about a second or two; the 0.5B is slower.
+  re-feeding the full sequence each step. On CPU the default 1.5B
+  takes a few seconds per reply; smaller models are quicker.
 - **Model format**: the runner adapts to the graph's declared inputs
   (`past_key_values.*`, `position_ids`) via session metadata
   (`crates/cli/src/ai_onnx.rs`). Empty-past shapes assume
-  SmolLM2-135M's 3 KV heads × 64 head-dim unless overridden with
+  the default Qwen2.5-1.5B's 2 KV heads × 128 head-dim unless overridden with
   `CHRONOS_AI_KV_HEADS` / `CHRONOS_AI_HEAD_DIM`.
-- **Quality**: a 135M model will misunderstand some phrasings. That's
+- **Quality**: a small model will misunderstand some phrasings. That's
   expected — validation + fallback exist precisely so a wrong JSON
   command degrades to the built-in English handling instead of a wrong
   answer. (The engines themselves remain the source of truth either way.)

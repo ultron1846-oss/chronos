@@ -58,7 +58,7 @@ Try \"who are you\" or \"how do you work\" to learn more about me.
 In the REPL, \":ai <request>\" (or `chronos ask --ai \"...\"`) can route your
 request through a small optional local AI model first; without that
 model built/downloaded, the built-in English above handles it anyway.
-Chronos also has a built-in local LLM brain (SmolLM2 running on your own
+Chronos also has a built-in local LLM brain (Qwen2.5 running on your own
 machine — no API key, no network): build with --features ai and run
 scripts/download-ai-model.sh once, and questions the engines above can't
 answer are answered by the local model. See docs/local-brain.md.

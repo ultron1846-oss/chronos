@@ -1,6 +1,6 @@
 //! Optional small-LLM commander for the English layer.
 //!
-//! A small existing instruct model (SmolLM2-135M-Instruct INT4 ONNX by
+//! A small existing instruct model (Qwen2.5-1.5B-Instruct INT4 ONNX by
 //! default; any same-format model via `CHRONOS_AI_MODEL` /
 //! `CHRONOS_AI_TOKENIZER`) reads the user's request and replies with ONE
 //! JSON command from a fixed allowlist, e.g.
@@ -9,7 +9,7 @@
 //! the same engine paths as [`crate::english`] — the model only *tells*
 //! Chronos what to do, it never computes or answers directly.
 //!
-//! Everything here is defensive by design, because a 135M model will
+//! Everything here is defensive by design, because a small model will
 //! sometimes misbehave:
 //! - unknown actions, missing payloads, and low-confidence replies are
 //!   rejected, and the caller falls back to the deterministic English
@@ -55,9 +55,9 @@ User: simplify (x + 0) * 2\n\
 User: who wrote Hamlet?\n\
 {\"action\":\"unknown\",\"confidence\":0.9}";
 
-/// Default model files, matching `chronos_neural::local_ai::LocalModelType::SmolLM2_135M`.
-pub const DEFAULT_AI_MODEL_PATH: &str = "models/smollm2-135m-int4.onnx";
-pub const DEFAULT_AI_TOKENIZER_PATH: &str = "models/smollm2-135m-tokenizer.json";
+/// Default model files, as fetched by `scripts/download-ai-model.sh`.
+pub const DEFAULT_AI_MODEL_PATH: &str = "models/qwen2.5-1.5b-int4.onnx";
+pub const DEFAULT_AI_TOKENIZER_PATH: &str = "models/qwen2.5-1.5b-tokenizer.json";
 
 /// Replies below this confidence are rejected and the deterministic
 /// English layer takes over.
@@ -94,7 +94,7 @@ pub struct AiCommand {
 }
 
 /// Resolve where the model + tokenizer live: `CHRONOS_AI_MODEL` /
-/// `CHRONOS_AI_TOKENIZER` win, then the SmolLM2-135M default paths.
+/// `CHRONOS_AI_TOKENIZER` win, then the Qwen2.5-1.5B default paths.
 pub fn resolve_model_paths() -> (String, String) {
     let model = std::env::var("CHRONOS_AI_MODEL")
         .ok()
@@ -121,7 +121,7 @@ pub fn load_commander() -> Result<Box<dyn CommandModel>, String> {
 #[cfg(not(feature = "ai"))]
 pub fn load_commander() -> Result<Box<dyn CommandModel>, String> {
     Err("this Chronos build has no local-AI commander: rebuild with \
-         `--features ai` and place a model at models/smollm2-135m-int4.onnx \
+         `--features ai` and place a model at models/qwen2.5-1.5b-int4.onnx \
          (scripts/download-ai-model.sh fetches one)"
         .to_string())
 }
@@ -200,7 +200,7 @@ unsure, say honestly that you don't know instead of guessing.";
 /// Returns `None` — leaving the caller to fall through to the honest
 /// "I don't know" — when this build has no `ai` feature, when no model
 /// files exist on disk (`scripts/download-ai-model.sh` fetches the
-/// default SmolLM2-135M), or when generation fails. No network, no API
+/// default Qwen2.5-1.5B), or when generation fails. No network, no API
 /// key: the model runs entirely on this machine via ONNX.
 #[cfg(feature = "ai")]
 pub fn brain_answer(question: &str) -> Option<String> {

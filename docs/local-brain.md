@@ -25,7 +25,7 @@ fills the gaps (general knowledge, explanations, chit-chat).
 # 1. Build with the local-AI feature (needs a C/C++ toolchain + clang).
 cargo build -p chronos-cli --features ai
 
-# 2. Download the default model once (~80 MB, SmolLM2-135M-Instruct INT4 ONNX).
+# 2. Download the default model once (~1 GB, Qwen2.5-1.5B-Instruct INT4 ONNX).
 scripts/download-ai-model.sh
 
 # 3. Just ask — in the REPL or one-shot:
@@ -35,13 +35,15 @@ cargo run -p chronos-cli --features ai -- ask -q "Why is the sky blue?"
 With no model files on disk the brain simply stays asleep and
 Chronos behaves exactly like a stock build.
 
-## Bigger brains
+## Choosing your brain
 
-The default SmolLM2-135M is tiny — fine for routing math requests,
-limited as a general brain. Any INT4 ONNX chat export with
-`input_ids`/`attention_mask` inputs and a `logits` output works, e.g.
-Qwen2.5-0.5B/1.5B-Instruct ONNX exports from Hugging Face. Point
-Chronos at your files with:
+The default download is **Qwen2.5-1.5B-Instruct** (INT4, ~1 GB) — a
+proper little LLM that answers general questions quite well on CPU.
+Prefer lighter/faster? SmolLM2-135M-Instruct (~80 MB) still routes
+math requests well but is a much weaker general brain. Want more
+quality? Qwen2.5-3B-Instruct ONNX exports work too. Any INT4 ONNX
+chat export with `input_ids`/`attention_mask` inputs and a `logits`
+output is compatible. Point Chronos at your files with:
 
 ```sh
 export CHRONOS_AI_MODEL=/path/to/model_quantized.onnx
@@ -54,6 +56,8 @@ downloader.)
 ## Notes
 
 - Generation is greedy and capped (256 new tokens for prose answers).
+- Non-default models may need `CHRONOS_AI_KV_HEADS` / `CHRONOS_AI_HEAD_DIM`
+  (the defaults match Qwen2.5-1.5B: 2 KV heads × 128 head-dim).
 - The model answers in plain text; output is trimmed, cut at the chat
   end-of-turn marker, and capped at 2000 characters.
 - Set `CHRONOS_DEBUG=1` for `[ai_command]` diagnostics on stderr.
