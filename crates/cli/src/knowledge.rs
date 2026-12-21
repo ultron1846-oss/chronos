@@ -14,6 +14,8 @@
 //!
 //! Extending coverage = adding rows to the tables below. Keep
 //! trigger phrases specific so math questions keep priority.
+//! Unknown questions return `None` here and end at the honest
+//! fallback in english.rs — never guess.
 
 /// Answer a general-knowledge question, if one of the tables matches.
 pub fn answer_general(lower: &str) -> Option<String> {
