@@ -816,6 +816,8 @@ const PHRASE_FACTS: &[(&[&str], &str)] = &[
     (&["hearts does an octopus", "octopus heart"], "An octopus has three hearts — two branchial hearts pump blood through the gills and one systemic heart pumps it to the body."),
     (&["hardest substance"], "Diamond is the hardest naturally occurring substance known."),
     (&["first woman to win a nobel", "first woman nobel"], "Marie Curie was the first woman to win a Nobel Prize (in Physics, 1903; she later also won in Chemistry)."),
+    (&["pride and prejudice"], "Jane Austen wrote 'Pride and Prejudice', published in 1813."),
+    (&["pawns"], "Each chess player starts with 8 pawns — 16 pawns in total in a game."),
     (&["continents"], "There are 7 continents on Earth."),
     (&["how many oceans", "oceans are there"], "There are 5 oceans on Earth."),
     (&["deepest ocean trench", "deepest point in the ocean", "deepest part of the ocean", "mariana trench"], "The Mariana Trench is the deepest ocean trench, about 11 km below the surface."),

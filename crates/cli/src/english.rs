@@ -1849,6 +1849,13 @@ mod tests {
             ("how many hearts does an octopus have", "three"),
             ("what is the hardest substance known to humans", "Diamond"),
             ("who was the first woman to win a nobel prize", "Curie"),
+            ("sum of the complex numbers 3+2i and 1+4i", "= 4 + 6i"),
+            ("product of the complex numbers (1+2i) and (3+4i)", "= -5 + 10i"),
+            ("a substance has a half-life of 8 years. how much of 100 grams remains after 24 years", "12.5"),
+            ("can a triangle have sides 2, 3, 9", "No"),
+            ("in a class of 40 students, 25 study math and 20 study physics, and 10 study both. how many study either math or physics", "= 35"),
+            ("who wrote pride and prejudice", "Austen"),
+            ("how many pawns are in a chess game", "16"),
         ];
         let mut passed = 0usize;
         let mut misses: Vec<String> = Vec::new();

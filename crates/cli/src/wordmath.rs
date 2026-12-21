@@ -1153,6 +1153,31 @@ fn statistics_answer(toks: &[String]) -> Option<String> {
         }
         return None;
     }
+    // Inclusion-exclusion: "25 study math, 20 study physics, 10 study
+    // both — how many study either?"
+    if has(toks, "both") && has(toks, "either") {
+        let ns = int_numbers(toks);
+        if ns.len() >= 4 {
+            let (a, b, both) = (ns[1], ns[2], ns[3]);
+            return Some(format!(
+                "either = {} + {} \u{2212} {} = {}.",
+                a,
+                b,
+                both,
+                a + b - both
+            ));
+        } else if ns.len() == 3 {
+            let (a, b, both) = (ns[0], ns[1], ns[2]);
+            return Some(format!(
+                "either = {} + {} \u{2212} {} = {}.",
+                a,
+                b,
+                both,
+                a + b - both
+            ));
+        }
+        return None;
+    }
     // Z-score: "z-score of a value of 80 when the mean is 70..."
     if has(toks, "z-score") || (has(toks, "z") && has(toks, "score")) {
         let value = number_after(toks, "value").or_else(|| all_numbers(toks).into_iter().next());
@@ -1640,6 +1665,47 @@ fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
         return None;
     }
 
+    // Complex arithmetic: "sum of the complex numbers 3+2i and 1+4i",
+    // "product of the complex numbers (1+2i) and (3+4i)".
+    if has(toks, "sum") || has(toks, "product") || has(toks, "add") || has(toks, "multiply") {
+        let mut complexes: Vec<(f64, f64, String)> = Vec::new();
+        for cand in raw.split_whitespace() {
+            let cand =
+                cand.trim_matches(|c: char| !c.is_alphanumeric() && c != '+' && c != '-');
+            if !cand.ends_with('i') || cand.len() < 3 {
+                continue;
+            }
+            let body = &cand[..cand.len() - 1];
+            if let Some(idx) = body.rfind(['+', '-']) {
+                if idx > 0 {
+                    if let (Ok(re), Ok(im)) =
+                        (body[..idx].parse::<f64>(), body[idx..].parse::<f64>())
+                    {
+                        complexes.push((re, im, cand.to_string()));
+                    }
+                }
+            }
+        }
+        if complexes.len() >= 2 {
+            let fmt_c = |re: f64, im: f64| -> String {
+                if im < 0.0 {
+                    format!("{} - {}i", fmt_num(re), fmt_num(-im))
+                } else if im == 0.0 {
+                    fmt_num(re)
+                } else {
+                    format!("{} + {}i", fmt_num(re), fmt_num(im))
+                }
+            };
+            let (r1, i1, s1) = complexes[0].clone();
+            let (r2, i2, s2) = complexes[1].clone();
+            if has(toks, "product") || has(toks, "multiply") {
+                let (re, im) = (r1 * r2 - i1 * i2, r1 * i2 + i1 * r2);
+                return Some(format!("{} \u{00d7} {} = {}.", s1, s2, fmt_c(re, im)));
+            }
+            return Some(format!("{} + {} = {}.", s1, s2, fmt_c(r1 + r2, i1 + i2)));
+        }
+    }
+
     // Complex magnitude |a+bi|.
     if has(toks, "complex") || has(toks, "magnitude") {
         for cand in raw.split_whitespace() {
@@ -2060,6 +2126,32 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
                     n, d
                 ));
             }
+        }
+    }
+
+    // Triangle inequality: "can a triangle have sides 2, 3, 9"?
+    if has(toks, "triangle") && has(toks, "sides") {
+        let ns = all_numbers(toks);
+        if ns.len() >= 3 {
+            let mut sorted = [ns[0], ns[1], ns[2]];
+            sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let (s0, s1, s2) = (sorted[0], sorted[1], sorted[2]);
+            if s0 + s1 > s2 {
+                return Some(format!(
+                    "Yes \u{2014} {}, {} and {} satisfy the triangle inequality (each pair sums to more than the third side).",
+                    fmt_num(s0),
+                    fmt_num(s1),
+                    fmt_num(s2)
+                ));
+            }
+            return Some(format!(
+                "No \u{2014} sides {}, {} and {} fail the triangle inequality (the two shorter sides sum to {}, not more than {}).",
+                fmt_num(s0),
+                fmt_num(s1),
+                fmt_num(s2),
+                fmt_num(s0 + s1),
+                fmt_num(s2)
+            ));
         }
     }
 
@@ -3475,6 +3567,26 @@ fn physics_answer(toks: &[String]) -> Option<String> {
                     fmt_num(t),
                     fmt_num(d / t),
                     unit
+                ));
+            }
+        }
+    }
+
+    // Radioactive decay: amount * (1/2)^(t / half-life).
+    if (has(toks, "half-life") || (has(toks, "half") && has(toks, "life")))
+        && has(toks, "remains")
+    {
+        let ns = all_numbers(toks);
+        if ns.len() >= 3 {
+            let (hl, amt, t) = (ns[0], ns[1], ns[2]);
+            if hl > 0.0 {
+                let left = amt * 0.5f64.powf(t / hl);
+                return Some(format!(
+                    "{} \u{00d7} (1/2)^({}/{}) = {} grams remain.",
+                    fmt_num(amt),
+                    fmt_num(t),
+                    fmt_num(hl),
+                    fmt_num(left)
                 ));
             }
         }
