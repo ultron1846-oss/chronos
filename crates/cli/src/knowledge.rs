@@ -802,6 +802,14 @@ const PHRASE_FACTS: &[(&[&str], &str)] = &[
     (&["morning star", "evening star"], "Venus is known as both the morning star and the evening star."),
     (&["escape velocity"], "Earth's escape velocity is about 11.2 km/s."),
     (&["melting point of gold"], "Gold melts at 1,064 \u{00b0}C."),
+    (&["continents"], "There are 7 continents on Earth."),
+    (&["how many oceans", "oceans are there"], "There are 5 oceans on Earth."),
+    (&["deepest ocean trench", "deepest point in the ocean", "deepest part of the ocean", "mariana trench"], "The Mariana Trench is the deepest ocean trench, about 11 km below the surface."),
+    (&["minutes are in a day", "minutes in a day"], "There are 1440 minutes in a day."),
+    (&["seconds are in an hour", "seconds in an hour"], "There are 3600 seconds in an hour."),
+    (&["second planet from the sun"], "Venus is the second planet from the Sun."),
+    (&["third planet from the sun"], "Earth is the third planet from the Sun."),
+    (&["smallest prime", "first prime"], "The smallest prime number is 2 — it is also the first prime."),
 ];
 
 fn phrase_fact_answer(lower: &str) -> Option<String> {
