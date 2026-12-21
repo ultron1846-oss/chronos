@@ -1827,6 +1827,21 @@ mod tests {
             ("capital of Canada", "Ottawa"),
             ("currency of Switzerland", "franc"),
             ("fastest bird in the world", "peregrine"),
+            ("limit of x^2 - 1 over x - 1 as x approaches 1", "= 2"),
+            ("limit of 3x^2 + 1 as x approaches 2", "= 13"),
+            ("a bag has 4 red marbles and 6 blue marbles, what is the probability of drawing a red marble", "4/10"),
+            ("molarity of a solution with 2 moles in 4 liters", "= 0.5"),
+            ("straight-line depreciation of a 10000 dollar machine over 5 years", "2000"),
+            ("area of a trapezoid with bases 4 and 6 and height 3", "= 15"),
+            ("is 28 a perfect number", "is a perfect"),
+            ("acceleration of a 5 kg object from a force of 20 newtons", "= 4"),
+            ("divide 120 in the ratio 1:2:3", "20, 40, 60"),
+            ("largest moon in the solar system", "Ganymede"),
+            ("who wrote on the origin of species", "Darwin"),
+            ("how many teeth does an adult human have", "32"),
+            ("largest island in the world", "Greenland"),
+            ("capital of Australia", "Canberra"),
+            ("speed of sound in air", "343"),
         ];
         let mut passed = 0usize;
         let mut misses: Vec<String> = Vec::new();

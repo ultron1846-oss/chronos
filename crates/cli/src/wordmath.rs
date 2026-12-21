@@ -1013,6 +1013,37 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
         }
     }
 
+    // Perfect numbers: proper divisors sum to n.
+    if text_has("perfect") && text_has("number") && !text_has("square") {
+        if let Some(n) = all_numbers(toks)
+            .into_iter()
+            .find_map(|v| as_int(v).filter(|x| *x > 0))
+        {
+            let mut s: i64 = 0;
+            let mut d: i64 = 1;
+            while d.saturating_mul(d) <= n {
+                if n % d == 0 {
+                    s += d;
+                    if d != n / d && n / d != n {
+                        s += n / d;
+                    }
+                }
+                d += 1;
+            }
+            if s == n {
+                return Some(format!(
+                    "{} is a perfect number (its proper divisors sum to {}).",
+                    n, s
+                ));
+            }
+            return Some(format!(
+                "{} is not a perfect number (its proper divisors sum to {}).",
+                n, s
+            ));
+        }
+        return None;
+    }
+
     // Primes.
     if text_has("prime") {
         // next / previous prime
@@ -1300,6 +1331,29 @@ fn from_pattern(toks: &[String], keyword: &str) -> Option<(i64, i64)> {
 fn combinatorics_answer(toks: &[String]) -> Option<String> {
     // Probability of heads / dice roll.
     if has(toks, "probability") {
+        // Marbles: "4 red marbles and 6 blue marbles, probability of red".
+        if has(toks, "marbles") || has(toks, "marble") {
+            let reds = toks
+                .iter()
+                .position(|t| t == "red")
+                .and_then(|i| value_ending_before(toks, i));
+            let blues = toks
+                .iter()
+                .position(|t| t == "blue")
+                .and_then(|i| value_ending_before(toks, i));
+            if let (Some(r), Some(b)) = (reds, blues) {
+                let total = r + b;
+                if total > 0.0 {
+                    return Some(format!(
+                        "P(red) = {}/{} = {}.",
+                        fmt_num(r),
+                        fmt_num(total),
+                        fmt_num(r / total)
+                    ));
+                }
+            }
+            return None;
+        }
         // Two-dice sum: "probability that two dice sum to 7".
         if has(toks, "dice") && has(toks, "sum") {
             if let Some(t) = number_after(toks, "sum")
@@ -1834,6 +1888,22 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
         }
     }
 
+    if has(toks, "trapezoid") && has(toks, "area") {
+        let ns = all_numbers(toks);
+        if ns.len() >= 2 {
+            if let Some(h) = number_after(toks, "height") {
+                let area = (ns[0] + ns[1]) / 2.0 * h;
+                return Some(format!(
+                    "Area = ({} + {})/2 \u{00d7} {} = {}.",
+                    fmt_num(ns[0]),
+                    fmt_num(ns[1]),
+                    fmt_num(h),
+                    fmt_num(area)
+                ));
+            }
+        }
+    }
+
     if has(toks, "rectangle") {
         let l = number_after(toks, "length");
         let w = number_after(toks, "width");
@@ -2273,6 +2343,37 @@ fn finance_answer(toks: &[String]) -> Option<String> {
         }
     }
 
+    // Straight-line depreciation per year.
+    if has(toks, "depreciation") {
+        let amount = all_numbers(toks).into_iter().next();
+        let years = {
+            let mut found = None;
+            let mut i = 0;
+            while i + 1 < toks.len() && found.is_none() {
+                if toks[i + 1].starts_with("year") {
+                    if let Some((v, e)) = parse_number_at(toks, i) {
+                        if e == i + 1 {
+                            found = Some(v);
+                        }
+                    }
+                }
+                i += 1;
+            }
+            found
+        };
+        if let (Some(a), Some(y)) = (amount, years) {
+            if y > 0.0 {
+                return Some(format!(
+                    "Straight-line depreciation = {} / {} = {} per year.",
+                    fmt_num(a),
+                    fmt_num(y),
+                    fmt_num(a / y)
+                ));
+            }
+        }
+        return None;
+    }
+
     // Interest: simple & compound.
     if has(toks, "interest") {
         if let Some((rate, _)) = percent_value(toks) {
@@ -2320,32 +2421,43 @@ fn finance_answer(toks: &[String]) -> Option<String> {
         }
     }
 
-    // Ratio sharing: "divide 100 in the ratio 2:3"
+    // Ratio sharing: "divide 100 in the ratio 2:3" (any number of parts).
     if has(toks, "ratio") && (has(toks, "divide") || has(toks, "split") || has(toks, "share")) {
         let ratio_tok = toks.iter().find(|t| t.contains(':') && !t.ends_with(':'));
         if let Some(rt) = ratio_tok {
             let parts: Vec<&str> = rt.split(':').collect();
-            if parts.len() == 2 {
-                if let (Ok(a), Ok(b)) = (parts[0].parse::<f64>(), parts[1].parse::<f64>()) {
-                    let total = all_numbers(toks).into_iter().next();
-                    if let Some(total) = total {
-                        let sum = a + b;
-                        if sum != 0.0 {
-                            let va = total * a / sum;
-                            let vb = total * b / sum;
+            let parsed: Vec<f64> =
+                parts.iter().filter_map(|p| p.parse::<f64>().ok()).collect();
+            if parsed.len() == parts.len() && parsed.len() >= 2 {
+                let total = all_numbers(toks).into_iter().next();
+                if let Some(total) = total {
+                    let sum: f64 = parsed.iter().sum();
+                    if sum != 0.0 {
+                        let shares: Vec<String> = parsed
+                            .iter()
+                            .map(|pp| fmt_num(total * pp / sum))
+                            .collect();
+                        if parsed.len() == 2 {
                             return Some(format!(
                                 "In the ratio {}:{}, {} splits into {} and {} ({} + {} = {}, {} parts in total).",
-                                fmt_num(a),
-                                fmt_num(b),
+                                fmt_num(parsed[0]),
+                                fmt_num(parsed[1]),
                                 fmt_num(total),
-                                fmt_num(va),
-                                fmt_num(vb),
-                                fmt_num(va),
-                                fmt_num(vb),
+                                shares[0],
+                                shares[1],
+                                shares[0],
+                                shares[1],
                                 fmt_num(total),
                                 fmt_num(sum)
                             ));
                         }
+                        return Some(format!(
+                            "In the ratio {}, {} splits into {} ({} parts in total).",
+                            parts.join(":"),
+                            fmt_num(total),
+                            shares.join(", "),
+                            fmt_num(sum)
+                        ));
                     }
                 }
             }
@@ -2522,6 +2634,89 @@ fn algebra_answer(toks: &[String]) -> Option<String> {
                             fmt_num(b),
                             fmt_num(val)
                         ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Limits of polynomials/rationals: "limit of x^2 - 1 over x - 1
+    // as x approaches 1" (= 2). Exact evaluation when the denominator
+    // is nonzero at the point; otherwise sampled from both sides
+    // (exact for removable singularities at eps ~ 1e-6/1e-7).
+    if has(toks, "limit")
+        && has(toks, "approaches")
+    {
+        let lim_i = toks.iter().position(|t| t == "limit").unwrap_or(0);
+        let appr_i = toks.iter().position(|t| t == "approaches");
+        if let Some(ai) = appr_i {
+            let x0 = next_number_from(toks, ai + 1).map(|(v, _)| v);
+            let mut start = lim_i + 1;
+            if toks.get(start).map(|t| t.as_str()) == Some("of") {
+                start += 1;
+            }
+            let mut end = ai;
+            if let Some(rel) = toks[start..ai].iter().position(|t| t == "as") {
+                end = start + rel;
+            }
+            if let Some(x0) = x0 {
+                if end > start {
+                    let expr = &toks[start..end];
+                    let split = expr.iter().position(|t| t == "over" || t == "/");
+                    let (num_toks, den_toks): (&[String], Option<&[String]>) = match split {
+                        Some(si) => (&expr[..si], Some(&expr[si + 1..])),
+                        None => (expr, None),
+                    };
+                    if let Some(num) = parse_poly(num_toks) {
+                        let den = match den_toks {
+                            Some(dt) => parse_poly(dt),
+                            None => None,
+                        };
+                        let eval_poly = |coeffs: &[f64], x: f64| -> f64 {
+                            coeffs
+                                .iter()
+                                .enumerate()
+                                .map(|(p, c)| c * x.powi(p as i32))
+                                .sum()
+                        };
+                        let eval = |x: f64| -> Option<f64> {
+                            let d = match &den {
+                                Some(dc) => eval_poly(dc, x),
+                                None => 1.0,
+                            };
+                            if d == 0.0 {
+                                None
+                            } else {
+                                Some(eval_poly(&num, x) / d)
+                            }
+                        };
+                        let val = match eval(x0) {
+                            Some(v) => Some(v),
+                            None => {
+                                let mut acc = 0.0f64;
+                                let mut cnt = 0usize;
+                                for eps in [1e-6f64, -1e-6, 1e-7, -1e-7] {
+                                    if let Some(v) = eval(x0 + eps) {
+                                        if v.is_finite() {
+                                            acc += v;
+                                            cnt += 1;
+                                        }
+                                    }
+                                }
+                                if cnt > 0 {
+                                    Some(acc / cnt as f64)
+                                } else {
+                                    None
+                                }
+                            }
+                        };
+                        if let Some(v) = val {
+                            return Some(format!(
+                                "limit = {} (as x approaches {}).",
+                                fmt_num(v),
+                                fmt_num(x0)
+                            ));
+                        }
                     }
                 }
             }
@@ -3391,6 +3586,25 @@ fn physics_answer(toks: &[String]) -> Option<String> {
         }
     }
 
+    // Acceleration from force and mass: a = F/m.
+    if has(toks, "acceleration") {
+        let f = number_after(toks, "force").or_else(|| {
+            numbers_before_unit(toks, &["newtons", "newton"])
+                .into_iter()
+                .next()
+        });
+        if let (Some(&m), Some(f)) = (masses.first(), f) {
+            if m > 0.0 {
+                return Some(format!(
+                    "a = F/m = {} / {} = {} m/s\u{00b2}.",
+                    fmt_num(f),
+                    fmt_num(m),
+                    fmt_num(f / m)
+                ));
+            }
+        }
+    }
+
     // Newton's second law F = ma.
     if has(toks, "force") {
         let accel = toks.iter().position(|t| t.contains("m/s") && t != "m/s")
@@ -3583,6 +3797,27 @@ fn chemistry_answer(toks: &[String], raw: &str) -> Option<String> {
                     "pH = -log10({}) = {}.",
                     fmt_num(c),
                     fmt_num(ph)
+                ));
+            }
+        }
+        return None;
+    }
+
+    // Molarity = moles / litres.
+    if has(toks, "molarity") {
+        let n = numbers_before_unit(toks, &["moles", "mole"])
+            .into_iter()
+            .next();
+        let v = numbers_before_unit(toks, &["liters", "litres", "liter", "litre", "l"])
+            .into_iter()
+            .next();
+        if let (Some(n), Some(v)) = (n, v) {
+            if v > 0.0 {
+                return Some(format!(
+                    "molarity = {} / {} = {} M.",
+                    fmt_num(n),
+                    fmt_num(v),
+                    fmt_num(n / v)
                 ));
             }
         }
