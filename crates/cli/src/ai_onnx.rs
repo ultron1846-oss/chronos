@@ -34,6 +34,10 @@ use thiserror::Error;
 /// forever on CPU.
 const MAX_NEW_TOKENS: usize = 96;
 
+/// Token cap for free-text brain answers (prose needs more room than
+/// one-line JSON commands).
+const BRAIN_MAX_NEW_TOKENS: usize = 256;
+
 /// Candidate end-of-stream token strings, looked up in the tokenizer
 /// added-token vocabulary. SmolLM2/Qwen ChatML models end turns with
 /// `<|im_end|>`; older exports use `<|end_of_text|>` or `</s>`.
@@ -179,7 +183,26 @@ impl OnnxCommander {
             "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n{{",
             system, user
         );
+        self.generate(&prompt, MAX_NEW_TOKENS, true)
+    }
 
+    /// Free-text chat completion without the commander's forced `{`
+    /// prefix and JSON early-stop: the model answers in plain prose.
+    /// Used by the built-in LLM brain (`crate::ai_command::brain_answer`).
+    pub fn complete_text(&mut self, system: &str, user: &str) -> Result<String, CommanderError> {
+        let prompt = format!(
+            "<|im_start|>system\n{}<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n",
+            system, user
+        );
+        self.generate(&prompt, BRAIN_MAX_NEW_TOKENS, false)
+    }
+
+    fn generate(
+        &mut self,
+        prompt: &str,
+        max_new_tokens: usize,
+        stop_on_json: bool,
+    ) -> Result<String, CommanderError> {
         let encoding = self
             .tokenizer
             .encode(prompt.as_str(), true)
@@ -200,7 +223,7 @@ impl OnnxCommander {
         let mut past_len: usize = 0;
         let mut generated_ids: Vec<u32> = Vec::new();
 
-        for _ in 0..MAX_NEW_TOKENS {
+        for _ in 0..max_new_tokens {
             let feed_ids: Vec<i64> = if kv_mode {
                 step_ids.clone()
             } else {
@@ -314,13 +337,16 @@ impl OnnxCommander {
                 sequence.push(next_id);
             }
 
-            // Early stop: once a complete JSON object has been emitted
-            // there is nothing more we want from a commander model.
-            if let Ok(text) = self.tokenizer.decode(&generated_ids, true) {
-                let combined = format!("{{{}", text);
-                let trimmed = combined.trim();
-                if trimmed.contains('{') && trimmed.ends_with('}') {
-                    break;
+            // Early stop (commander mode only): once a complete JSON
+            // object has been emitted there is nothing more we want.
+            // Free-text brain answers must not stop at a stray `}`.
+            if stop_on_json {
+                if let Ok(text) = self.tokenizer.decode(&generated_ids, true) {
+                    let combined = format!("{{{}", text);
+                    let trimmed = combined.trim();
+                    if trimmed.contains('{') && trimmed.ends_with('}') {
+                        break;
+                    }
                 }
             }
         }

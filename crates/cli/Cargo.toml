@@ -28,9 +28,6 @@ chronos-polynomial = { path = "../polynomial" }
 chronos-proof = { path = "../proof", optional = true }
 chronos-science = { path = "../science", optional = true }
 chronos-neural = { path = "../neural", optional = true }
-# Optional LLM "super brain" HTTP client (llm.rs; rustls-only so no
-# system OpenSSL is needed). Enabled via the `llm` feature.
-ureq = { version = "2", default-features = false, features = ["rustls"], optional = true }
 # Direct deps for the local-AI commander runner (ai_onnx.rs). The
 # runner lives here, not in chronos-neural, because that crate
 # predates the ort 2.0-rc15 API and does not compile yet.
@@ -71,10 +68,6 @@ english = ["calculus", "proof", "simplify"]
 # or REPL `:ai ...`. Off by default; enabling it needs a native ONNX
 # Runtime build (clang etc.), same constraint as `neural`/`local_ai`.
 ai = ["dep:ort", "dep:tokenizers"]
-# Optional LLM super-brain (OpenAI-compatible chat API, bring your own key):
-# set CHRONOS_LLM_API_KEY (and optionally CHRONOS_LLM_MODEL /
-# CHRONOS_LLM_BASE_URL). See docs/llm-brain.md.
-llm = ["dep:ureq"]
 
 # WASM feature groups for code splitting
 wasm_core = ["chronos-core/wasm", "chronos-parser/wasm", "chronos-polynomial/wasm"]

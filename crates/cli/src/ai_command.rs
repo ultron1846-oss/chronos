@@ -20,6 +20,12 @@
 //!   degrade gracefully to the built-in English behaviour.
 //!
 //! See `docs/ai-commander.md` and `scripts/download-ai-model.sh`.
+//!
+//! The same local model doubles as Chronos's built-in LLM *brain*
+//! ([`brain_answer`]): when no deterministic engine can answer a
+//! question, the English layer asks the model in free-text chat mode.
+//! No API, no network — the model runs on this machine via ONNX.
+//! See `docs/local-brain.md`.
 
 use chronos_core::Interner;
 
@@ -177,6 +183,71 @@ pub fn answer_with_model(
         )
     })?;
     Ok(format!("(local AI -> {})\n{}", cmd.action, answer))
+}
+
+/// System prompt for the built-in LLM brain: plain-prose answers,
+/// unlike the commander's strict-JSON contract.
+pub const BRAIN_SYSTEM_PROMPT: &str = "\
+You are Chronos, a helpful assistant built into a mathematics engine. \
+Answer the user's question concisely and correctly in plain text. \
+Give just the answer unless an explanation is asked for. If you are \
+unsure, say honestly that you don't know instead of guessing.";
+
+/// The built-in LLM brain: ask the local model `question` in free-text
+/// chat mode and return its reply. This is the last resort in
+/// `crate::english::answer_question`, after every deterministic engine.
+///
+/// Returns `None` — leaving the caller to fall through to the honest
+/// "I don't know" — when this build has no `ai` feature, when no model
+/// files exist on disk (`scripts/download-ai-model.sh` fetches the
+/// default SmolLM2-135M), or when generation fails. No network, no API
+/// key: the model runs entirely on this machine via ONNX.
+#[cfg(feature = "ai")]
+pub fn brain_answer(question: &str) -> Option<String> {
+    let q = question.trim();
+    if q.is_empty() || q.chars().count() > 2000 {
+        return None;
+    }
+    let (model_path, tokenizer_path) = resolve_model_paths();
+    if !std::path::Path::new(&model_path).exists()
+        || !std::path::Path::new(&tokenizer_path).exists()
+    {
+        return None;
+    }
+    let debug = std::env::var_os("CHRONOS_DEBUG").is_some();
+    let mut model =
+        match crate::ai_onnx::OnnxCommander::load(&model_path, &tokenizer_path) {
+            Ok(m) => m,
+            Err(e) => {
+                if debug {
+                    eprintln!("[ai_command] brain model load failed: {}", e);
+                }
+                return None;
+            }
+        };
+    match model.complete_text(BRAIN_SYSTEM_PROMPT, q) {
+        Ok(raw) => {
+            let text = raw.split("<|im_end|>").next().unwrap_or("").trim();
+            if text.is_empty() {
+                None
+            } else {
+                Some(truncate(text, 2000))
+            }
+        }
+        Err(e) => {
+            if debug {
+                eprintln!("[ai_command] brain completion failed: {}", e);
+            }
+            None
+        }
+    }
+}
+
+/// Without the `ai` feature there is no built-in brain; the English
+/// layer's honest fallback applies.
+#[cfg(not(feature = "ai"))]
+pub fn brain_answer(_question: &str) -> Option<String> {
+    None
 }
 
 /// Execute a validated command through the ordinary English layer, using
@@ -458,5 +529,20 @@ mod tests {
         )
         .expect("simplify command should execute");
         assert!(answer.contains("simpl"), "got: {}", answer);
+    }
+
+    #[test]
+    fn brain_answer_none_without_model_files() {
+        // Point the brain at files that do not exist: it must quietly
+        // decline (None) rather than erroring or inventing an answer.
+        std::env::set_var("CHRONOS_AI_MODEL", "models/__missing_brain_test__.onnx");
+        std::env::set_var(
+            "CHRONOS_AI_TOKENIZER",
+            "models/__missing_brain_test__-tokenizer.json",
+        );
+        let got = brain_answer("What is the capital of France?");
+        std::env::remove_var("CHRONOS_AI_MODEL");
+        std::env::remove_var("CHRONOS_AI_TOKENIZER");
+        assert!(got.is_none(), "brain must decline without model files");
     }
 }
