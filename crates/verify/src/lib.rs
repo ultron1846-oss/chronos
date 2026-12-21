@@ -48,6 +48,8 @@ pub fn verify_with_smt(
             let solver = smt::z3::Z3Solver::new();
             solver.check_sat(constraints)
         }
+        #[cfg(not(feature = "z3"))]
+        SmtBackend::Z3 => SmtResult::Unknown("Z3 backend not enabled (build with --features z3)".to_string()),
         SmtBackend::Cvc5 => {
             SmtResult::Unsat // Placeholder
         }

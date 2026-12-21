@@ -33,14 +33,17 @@ impl OnnxModel {
     pub fn load(model_path: &str) -> Result<Self, OnnxError> {
         #[cfg(feature = "onnx")]
         {
-            use ort::{Session, SessionBuilder};
-            let session = SessionBuilder::new()
+            // ort 2.0-rc15: Session::builder(&env).commit_from_file;
+            // metadata via inputs()/outputs() accessor methods.
+            let environment = ort::init().build()
+                .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?;
+            let session = ort::session::Session::builder(&environment)
                 .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?
-                .with_model_from_file(model_path)
+                .commit_from_file(model_path)
                 .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?;
 
-            let input_names = session.inputs.iter().map(|i| i.name.clone()).collect();
-            let output_names = session.outputs.iter().map(|o| o.name.clone()).collect();
+            let input_names = session.inputs().iter().map(|i| i.name().to_string()).collect();
+            let output_names = session.outputs().iter().map(|o| o.name().to_string()).collect();
 
             Ok(Self {
                 session: Some(session),
@@ -57,14 +60,15 @@ impl OnnxModel {
     pub fn load_from_bytes(bytes: &[u8]) -> Result<Self, OnnxError> {
         #[cfg(feature = "onnx")]
         {
-            use ort::{Session, SessionBuilder};
-            let session = SessionBuilder::new()
+            let environment = ort::init().build()
+                .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?;
+            let session = ort::session::Session::builder(&environment)
                 .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?
-                .with_model_from_memory(bytes)
+                .commit_from_memory(bytes)
                 .map_err(|e| OnnxError::SessionCreationFailed(e.to_string()))?;
 
-            let input_names = session.inputs.iter().map(|i| i.name.clone()).collect();
-            let output_names = session.outputs.iter().map(|o| o.name.clone()).collect();
+            let input_names = session.inputs().iter().map(|i| i.name().to_string()).collect();
+            let output_names = session.outputs().iter().map(|o| o.name().to_string()).collect();
 
             Ok(Self {
                 session: Some(session),
@@ -83,26 +87,30 @@ impl OnnxModel {
         {
             let session = self.session.as_ref().ok_or(OnnxError::InvalidModel("No session".to_string()))?;
 
-            let mut ort_inputs = Vec::new();
+            // ort 2.0-rc15: inputs! seeds the (unnameable) input value
+            // type; dynamic entries are pushed as (String, Tensor.into()).
+            let mut ort_inputs = ort::inputs![];
             for (name, data) in inputs {
-                let tensor = ort::Tensor::from_array((data, &[data.len()]))
+                let tensor = ort::value::Tensor::from_array((&[data.len()][..], data.to_vec()))
                     .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
-                ort_inputs.push((*name, tensor));
+                ort_inputs.push(((*name).into(), tensor.into()));
             }
 
             let outputs = session.run(ort_inputs)
                 .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
 
             let mut results = Vec::new();
-            for output in outputs {
-                let data = output.try_extract_tensor::<f32>()
-                    .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
-                results.push(data.to_vec());
+            for name in &self.output_names {
+                if let Some(value) = outputs.get(name.as_str()) {
+                    let (_shape, data) = value.try_extract_tensor::<f32>()
+                        .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
+                    results.push(data.to_vec());
+                }
             }
 
             Ok(results)
         }
-        #[cfg(not(feature = "ort"))]
+        #[cfg(not(feature = "onnx"))]
         {
             Err(OnnxError::InvalidModel("ORT feature not enabled".to_string()))
         }
@@ -112,12 +120,24 @@ impl OnnxModel {
         self.run(inputs)
     }
 
+    #[cfg(feature = "onnx")]
     pub fn input_names(&self) -> &[String] {
         &self.input_names
     }
 
+    #[cfg(not(feature = "onnx"))]
+    pub fn input_names(&self) -> &[String] {
+        &[]
+    }
+
+    #[cfg(feature = "onnx")]
     pub fn output_names(&self) -> &[String] {
         &self.output_names
+    }
+
+    #[cfg(not(feature = "onnx"))]
+    pub fn output_names(&self) -> &[String] {
+        &[]
     }
 }
 
@@ -142,13 +162,15 @@ impl QuantizedModel {
 
     pub fn run_int8(&self, inputs: &[(&str, &[i8])]) -> Result<Vec<Vec<i8>>, OnnxError> {
         // Dequantize inputs, run, quantize outputs
-        let mut float_inputs = Vec::new();
-        for (i, (name, data)) in inputs.iter().enumerate() {
+        let mut float_storage: Vec<Vec<f32>> = Vec::new();
+        for (i, (_name, data)) in inputs.iter().enumerate() {
             let scale = self.quantization_params.input_scale[i];
             let zp = self.quantization_params.input_zero_point[i];
             let float_data: Vec<f32> = data.iter().map(|&x| (x as i32 - zp) as f32 * scale).collect();
-            float_inputs.push((*name, float_data.as_slice()));
+            float_storage.push(float_data);
         }
+        let float_inputs: Vec<(&str, &[f32])> = inputs.iter().zip(float_storage.iter())
+            .map(|((name, _), data)| (*name, data.as_slice())).collect();
 
         let float_outputs = self.model.run(&float_inputs)?;
 

@@ -138,7 +138,7 @@ pub fn numerical_cross_check(
 
     for (var_name, value) in test_points {
         // Substitute and evaluate numerically
-        let substituted = substitute_var(interner, expr, var_name, value);
+        let substituted = substitute_var(interner, expr, var_name, *value);
         let chronos_val = evaluate_numerically(interner, &substituted);
 
         // Compare with expected (would need expected values)

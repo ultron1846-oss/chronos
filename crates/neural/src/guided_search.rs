@@ -14,6 +14,14 @@ pub enum GuidedSearchError {
     NoModel,
     #[error("Timeout")]
     Timeout,
+    #[error(transparent)]
+    TacticPrediction(#[from] crate::tactic_pred::TacticPredError),
+    #[error(transparent)]
+    PremiseSelection(#[from] crate::premise_sel::PremiseSelError),
+    #[error(transparent)]
+    Inference(#[from] crate::onnx::OnnxError),
+    #[error(transparent)]
+    Neural(#[from] crate::NeuralError),
 }
 
 #[derive(Debug, Clone)]

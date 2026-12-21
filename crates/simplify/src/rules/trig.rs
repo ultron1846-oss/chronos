@@ -1,21 +1,20 @@
-// Trigonometric rewrite rules
+// Trigonometric rewrite rules (binary patterns).
 
-use egg::{rewrite as rw, Rewrite};
-use chronos_core::Expr;
+use crate::MathRewrite;
+use egg::rewrite as rw;
 
-/// Trigonometric identities
-pub fn trig_rules() -> Vec<Rewrite<Expr, ()>> {
+/// Trigonometric identities.
+pub fn trig_rules() -> Vec<MathRewrite> {
     vec![
         // Pythagorean identities
         rw!("sin-sq-plus-cos-sq"; "(+ (^ (sin ?x) 2) (^ (cos ?x) 2))" => "1"),
         rw!("tan-sq-plus-1"; "(+ (^ (tan ?x) 2) 1)" => "(^ (sec ?x) 2)"),
         rw!("1-plus-cot-sq"; "(+ 1 (^ (cot ?x) 2))" => "(^ (csc ?x) 2)"),
 
-        // Double angle
-        rw!("sin-double"; "(sin (* 2 ?x))" => "(* 2 (sin ?x) (cos ?x))"),
+        // Double angle (original n-ary RHS adapted to binary nesting;
+        // the invalid `cos-double-alt1/alt2` forms were dropped)
+        rw!("sin-double"; "(sin (* 2 ?x))" => "(* (* 2 (sin ?x)) (cos ?x))"),
         rw!("cos-double"; "(cos (* 2 ?x))" => "(- (^ (cos ?x) 2) (^ (sin ?x) 2))"),
-        rw!("cos-double-alt1"; "(cos (* 2 ?x))" => "(+ (^ (cos ?x) 2) (^ (cos ?x) 2) -1)"),
-        rw!("cos-double-alt2"; "(cos (* 2 ?x))" => "(+ 1 -1 (* 2 (^ (sin ?x) 2)))"),
         rw!("tan-double"; "(tan (* 2 ?x))" => "(/ (* 2 (tan ?x)) (- 1 (^ (tan ?x) 2)))"),
 
         // Half angle
@@ -34,7 +33,7 @@ pub fn trig_rules() -> Vec<Rewrite<Expr, ()>> {
         rw!("sin-sin-prod"; "(* (sin ?x) (sin ?y))" => "(/ (- (cos (- ?x ?y)) (cos (+ ?x ?y))) 2)"),
         rw!("cos-cos-prod"; "(* (cos ?x) (cos ?y))" => "(/ (+ (cos (- ?x ?y)) (cos (+ ?x ?y))) 2)"),
 
-        // Periodicity
+        // Periodicity (`pi` is `Var("pi")`)
         rw!("sin-period"; "(sin (+ ?x (* 2 pi)))" => "(sin ?x)"),
         rw!("cos-period"; "(cos (+ ?x (* 2 pi)))" => "(cos ?x)"),
         rw!("tan-period"; "(tan (+ ?x pi))" => "(tan ?x)"),
@@ -64,15 +63,16 @@ pub fn trig_rules() -> Vec<Rewrite<Expr, ()>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::analysis::ConstantFoldAnalysis;
+    use crate::lang::MathLang;
     use egg::{EGraph, Runner};
-    use chronos_core::Expr;
 
     #[test]
     fn test_trig_rules_compile() {
         let rules = trig_rules();
         assert!(!rules.is_empty());
 
-        let mut egraph: EGraph<Expr, ()> = EGraph::default();
+        let egraph: EGraph<MathLang, ConstantFoldAnalysis> = EGraph::default();
         let _runner = Runner::default().with_egraph(egraph).run(&rules);
     }
 }

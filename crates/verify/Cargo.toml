@@ -12,6 +12,9 @@ chronos-calculus = { path = "../calculus" }
 thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+num-bigint = { workspace = true }
+num-rational = { workspace = true }
+smallvec = { workspace = true }
 
 [features]
 default = []

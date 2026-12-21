@@ -13,6 +13,8 @@ pub enum TacticPredError {
     EncodingFailed(String),
     #[error("Prediction failed: {0}")]
     PredictionFailed(String),
+    #[error(transparent)]
+    Inference(#[from] crate::onnx::OnnxError),
 }
 
 #[derive(Debug, Clone)]
@@ -30,7 +32,7 @@ pub struct TacticPredictor {
     max_context: usize,
 }
 
-pub trait Encoder: Send + Sync {
+pub trait Encoder {
     fn encode_goal(&self, goal: ExprId) -> Vec<f32>;
     fn encode_context(&self, context: &[ExprId]) -> Vec<f32>;
     fn encode_tactic(&self, tactic: &str, args: &[String]) -> Vec<f32>;
@@ -38,10 +40,11 @@ pub trait Encoder: Send + Sync {
 
 impl TacticPredictor {
     pub fn new(interner: Arc<Interner>) -> Result<Self, TacticPredError> {
+        let encoder_interner = Arc::clone(&interner);
         Ok(Self {
             interner,
             model: None,
-            encoder: Box::new(StructuralEncoder::new()),
+            encoder: Box::new(StructuralEncoder::new(encoder_interner)),
             tactic_vocab: Self::default_tactics(),
             max_context: 10,
         })
@@ -140,9 +143,9 @@ struct StructuralEncoder {
 }
 
 impl StructuralEncoder {
-    fn new() -> Self {
+    fn new(interner: Arc<Interner>) -> Self {
         Self {
-            interner: Arc::new(Interner::new()), // Would be shared
+            interner,
             feature_dim: 256,
         }
     }

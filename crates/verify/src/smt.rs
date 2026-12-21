@@ -22,12 +22,12 @@ pub enum SmtResult {
 }
 
 /// Model from SMT solver
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Model {
     pub assignments: HashMap<SymbolId, SmtValue>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SmtValue {
     Int(BigInt),
     Rat(BigRational),
@@ -98,22 +98,22 @@ pub fn expr_to_smtlib(interner: &Interner, expr: ExprId) -> String {
 fn smtlib_function_name(sym: SymbolId) -> String {
     let s = chronos_core::symbol::symbol_str(sym);
     match s {
-        "=" => "=",
-        "<" => "<",
-        "≤" | "<=" => "<=",
-        ">" => ">",
-        "≥" | ">=" => ">=",
-        "and" => "and",
-        "or" => "or",
-        "not" => "not",
-        "=>" => "=>",
-        "sin" => "sin",
-        "cos" => "cos",
-        "tan" => "tan",
-        "exp" => "exp",
-        "log" => "log",
-        "sqrt" => "sqrt",
-        _ => s,
+        "=" => "=".to_string(),
+        "<" => "<".to_string(),
+        "≤" | "<=" => "<=".to_string(),
+        ">" => ">".to_string(),
+        "≥" | ">=" => ">=".to_string(),
+        "and" => "and".to_string(),
+        "or" => "or".to_string(),
+        "not" => "not".to_string(),
+        "=>" => "=>".to_string(),
+        "sin" => "sin".to_string(),
+        "cos" => "cos".to_string(),
+        "tan" => "tan".to_string(),
+        "exp" => "exp".to_string(),
+        "log" => "log".to_string(),
+        "sqrt" => "sqrt".to_string(),
+        _ => s.to_string(),
     }
 }
 
@@ -147,7 +147,7 @@ pub fn generate_smtlib_script(
                     sort_to_smtlib(*sort)));
             }
             SmtConstraint::DeclareFun(sym, args, ret) => {
-                let arg_sorts: Vec<String> = args.iter().map(sort_to_smtlib).collect();
+                let arg_sorts: Vec<String> = args.iter().map(|s| sort_to_smtlib(*s)).collect();
                 script.push_str(&format!("(declare-fun {} ({}) {})\n",
                     chronos_core::symbol::symbol_str(*sym),
                     arg_sorts.join(" "),

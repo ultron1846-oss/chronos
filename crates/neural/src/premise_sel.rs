@@ -13,6 +13,8 @@ pub enum PremiseSelError {
     EncodingFailed(String),
     #[error("Selection failed: {0}")]
     SelectionFailed(String),
+    #[error(transparent)]
+    Inference(#[from] crate::onnx::OnnxError),
 }
 
 pub struct PremiseSelector {
@@ -23,17 +25,18 @@ pub struct PremiseSelector {
     max_premises: usize,
 }
 
-pub trait PremiseEncoder: Send + Sync {
+pub trait PremiseEncoder {
     fn encode_goal(&self, goal: ExprId) -> Vec<f32>;
     fn encode_premise(&self, premise: ExprId) -> Vec<f32>;
 }
 
 impl PremiseSelector {
     pub fn new(interner: Arc<Interner>) -> Result<Self, PremiseSelError> {
+        let encoder_interner = Arc::clone(&interner);
         Ok(Self {
             interner,
             model: None,
-            encoder: Box::new(TfidfEncoder::new()),
+            encoder: Box::new(TfidfEncoder::new(encoder_interner)),
             premise_db: PremiseDatabase::new(),
             max_premises: 64,
         })
@@ -94,10 +97,10 @@ impl PremiseSelector {
             } else { 0.0 };
 
             // Structural similarity
-            let struct_sim = self.structural_similarity(goal_str, cand_str);
+            let struct_sim = self.structural_similarity(&goal_str, &cand_str);
 
             // TF-IDF style scoring
-            let tfidf = self.tfidf_score(goal_str, cand_str);
+            let tfidf = self.tfidf_score(&goal_str, &cand_str);
 
             let score = 0.4 * jaccard + 0.3 * struct_sim + 0.3 * tfidf;
             scored.push((*cand, score));
@@ -148,9 +151,9 @@ struct TfidfEncoder {
 }
 
 impl TfidfEncoder {
-    fn new() -> Self {
+    fn new(interner: Arc<Interner>) -> Self {
         Self {
-            interner: Arc::new(Interner::new()),
+            interner,
             idf: HashMap::new(),
             doc_count: 0,
         }

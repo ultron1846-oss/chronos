@@ -39,6 +39,14 @@ pub enum NeuralError {
     QuantizationFailed(String),
     #[error("Invalid input: {0}")]
     InvalidInput(String),
+    #[error(transparent)]
+    TacticPredictionFailed(#[from] tactic_pred::TacticPredError),
+    #[error(transparent)]
+    PremiseSelectionFailed(#[from] premise_sel::PremiseSelError),
+    #[error(transparent)]
+    GuidedSearchFailed(#[from] guided_search::GuidedSearchError),
+    #[error(transparent)]
+    LanguageFailed(#[from] language::LanguageError),
     #[cfg(feature = "local_ai")]
     #[error("Local AI error: {0}")]
     LocalAIError(#[from] local_ai::LocalAIError),
@@ -91,11 +99,11 @@ impl NeuralEngine {
     }
 
     pub async fn load_language_model(&mut self, model_path: &str, tokenizer_path: &str) -> Result<(), NeuralError> {
-        self.language.load_model(model_path, tokenizer_path).await
+        self.language.load_model(model_path, tokenizer_path).await.map_err(NeuralError::from)
     }
 
     pub fn parse_natural_language(&self, text: &str) -> Result<language::ParsedCommand, NeuralError> {
-        self.language.parse(text)
+        self.language.parse(text).map_err(NeuralError::from)
     }
 
     /// Predict tactics using local AI (free, runs in-browser)
@@ -182,15 +190,15 @@ impl NeuralEngine {
     }
 
     pub fn predict_tactic(&self, goal: ExprId, context: &[ExprId]) -> Result<Vec<(String, f32)>, NeuralError> {
-        self.tactic_predictor.predict(goal, context)
+        self.tactic_predictor.predict(goal, context).map_err(NeuralError::from)
     }
 
     pub fn select_premises(&self, goal: ExprId, candidates: &[ExprId], k: usize) -> Result<Vec<ExprId>, NeuralError> {
-        self.premise_selector.select(goal, candidates, k)
+        self.premise_selector.select(goal, candidates, k).map_err(NeuralError::from)
     }
 
     pub fn guided_search(&self, goal: ExprId, max_depth: usize) -> Result<Vec<String>, NeuralError> {
-        self.guided_search.search(goal, max_depth)
+        self.guided_search.search(goal, max_depth).map_err(NeuralError::from)
     }
 }
 

@@ -54,7 +54,7 @@ jobs:
           run_step cargo test -p chronos-cli --features ai
           run_step cargo build -p chronos-cli --features neural
           run_step cargo build -p chronos-cli --features ai,neural
-          run_step cargo build -p chronos-neural --features onnx,commander
+          run_step cargo build -p chronos-neural --features onnx
           exit $FAIL
 
       - name: Publish CI log to arena-ci-logs branch

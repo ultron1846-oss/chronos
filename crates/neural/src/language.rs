@@ -92,11 +92,11 @@ struct LanguageModel {
     intent_labels: Vec<String>,
 }
 
-struct PatternParser {
+pub(crate) struct PatternParser {
     patterns: Vec<(regex::Regex, MathIntent)>,
 }
 
-struct EntityExtractor {
+pub(crate) struct EntityExtractor {
     patterns: Vec<(regex::Regex, EntityLabel)>,
 }
 
@@ -113,11 +113,13 @@ impl LanguageEngine {
 
     #[cfg(feature = "onnx")]
     pub async fn load_model(&mut self, model_path: &str, tokenizer_path: &str) -> Result<(), LanguageError> {
-        use ort::{Session, SessionBuilder};
-
-        let session = SessionBuilder::new()
+        // ort 2.0-rc15: builder takes &Environment, terminal method
+        // is commit_from_file; Session owns its state (no lifetime).
+        let environment = ort::init().build()
+            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
+        let session = ort::session::Session::builder(&environment)
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?
-            .with_model_from_file(model_path)
+            .commit_from_file(model_path)
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 
         let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
@@ -175,15 +177,20 @@ impl LanguageEngine {
         let input_ids: Vec<i64> = encoding.get_ids().iter().map(|&x| x as i64).collect();
         let attention_mask: Vec<i64> = encoding.get_attention_mask().iter().map(|&x| x as i64).collect();
 
-        let inputs = [
-            ("input_ids", ort::Tensor::from_array((input_ids.as_slice(), &[1, input_ids.len()]))?),
-            ("attention_mask", ort::Tensor::from_array((attention_mask.as_slice(), &[1, attention_mask.len()]))?),
+        let seq_len = input_ids.len();
+        let inputs = ort::inputs![
+            "input_ids" => ort::value::Tensor::from_array((&[1, seq_len], input_ids))
+                .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
+            "attention_mask" => ort::value::Tensor::from_array((&[1, seq_len], attention_mask))
+                .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
         ];
 
         let outputs = model.session.run(inputs)
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 
-        let logits = outputs[0].try_extract_tensor::<f32>()
+        let logits_value = outputs.values().next()
+            .ok_or_else(|| LanguageError::InferenceFailed("no output tensor".to_string()))?;
+        let (_shape, logits) = logits_value.try_extract_tensor::<f32>()
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 
         // Softmax
@@ -346,7 +353,7 @@ impl LanguageEngine {
 }
 
 impl PatternParser {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let patterns = vec![
             // Calculus
             (regex::Regex::new(r"(?i)\b(derivative|differentiate|d/d)\s+(?:of\s+)?(.+?)(?:\s+(?:with respect to|wrt|for)\s+(\w+))?").unwrap(),
@@ -436,7 +443,7 @@ impl PatternParser {
 }
 
 impl EntityExtractor {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let patterns = vec![
             (regex::Regex::new(r"\b[xyz]\b").unwrap(), EntityLabel::Variable),
             (regex::Regex::new(r"\b(?:pi|e|π)\b").unwrap(), EntityLabel::Constant),
@@ -525,6 +532,9 @@ pub fn command_to_chronos(cmd: &ParsedCommand) -> Result<String, LanguageError> 
         }
         MathIntent::Example { topic } => {
             format!("example {}", topic)
+        }
+        MathIntent::CheckProof { proof } => {
+            format!("check {}", proof)
         }
         MathIntent::Unknown(text) => {
             return Err(LanguageError::ParseError(format!("Could not understand: {}", text)));

@@ -1,237 +1,262 @@
-// Custom egg analyses for constant folding, polynomial detection, etc.
+// Constant-folding analysis for the e-graph.
+//
+// Every e-class carries:
+//   * `value`: the exact rational value when the class is a known
+//     numeric constant (all leaves `Int`/`Rat` and foldable ops),
+//   * `has_var`: whether any expression in the class mentions a variable.
+//
+// `modify` materializes the folded constant as a leaf node in the
+// class, so patterns like `(+ ?a 0)` see `2 + 3` as `5` directly.
+// Condition helpers (`is_const`, `is_not_zero`, ...) are built on
+// this data, replacing the old stub predicates that always returned
+// `false` (which is why constant folding never fired before).
 
-use egg::{Analysis, DidMerge, EGraph, Language, Id};
-use chronos_core::{Expr, ExprId, OrderedFloat, SymbolId};
+use crate::lang::MathLang;
+use egg::{Analysis, DidMerge, EGraph, Id, Subst};
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Zero};
-use std::collections::HashMap;
+use num_traits::{One, ToPrimitive, Zero};
+use std::str::FromStr;
 
-/// Constant folding analysis - computes constant values of subexpressions
-#[derive(Debug, Clone, PartialEq)]
-pub enum ConstantValue {
-    Int(BigInt),
-    Rat(BigRational),
-    Float(f64),
-    Unknown,
+/// Per-e-class analysis data.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConstData {
+    /// Exact rational value, when the class is a numeric constant.
+    pub value: Option<BigRational>,
+    /// True when the expression mentions any variable.
+    pub has_var: bool,
 }
 
-impl ConstantValue {
-    pub fn is_known(&self) -> bool {
-        !matches!(self, ConstantValue::Unknown)
-    }
+/// Parse an integer decimal string.
+pub fn parse_int(s: &str) -> Option<BigInt> {
+    BigInt::from_str(s).ok()
+}
 
-    pub fn as_int(&self) -> Option<&BigInt> {
-        match self {
-            ConstantValue::Int(n) => Some(n),
-            _ => None,
+/// Parse a rational string: `"p"` or `"p/q"`.
+pub fn parse_rat(s: &str) -> Option<BigRational> {
+    if let Some((a, b)) = s.split_once('/') {
+        let num = parse_int(a)?;
+        let den = parse_int(b)?;
+        if den.is_zero() {
+            return None;
         }
-    }
-
-    pub fn as_rat(&self) -> Option<&BigRational> {
-        match self {
-            ConstantValue::Rat(r) => Some(r),
-            _ => None,
-        }
-    }
-
-    pub fn as_float(&self) -> Option<f64> {
-        match self {
-            ConstantValue::Float(f) => Some(*f),
-            _ => None,
-        }
+        Some(BigRational::new(num, den))
+    } else {
+        parse_int(s).map(BigRational::from_integer)
     }
 }
 
-/// Analysis for constant folding
+/// The `MathLang` leaf node for a rational constant.
+pub fn const_node(v: &BigRational) -> MathLang {
+    crate::lang::const_leaf(v)
+}
+
+fn lookup(egraph: &EGraph<MathLang, ConstantFoldAnalysis>, id: &Id) -> ConstData {
+    egraph[*id].data.clone()
+}
+
+fn fold_binary(
+    a: &ConstData,
+    b: &ConstData,
+    f: impl FnOnce(&BigRational, &BigRational) -> Option<BigRational>,
+) -> ConstData {
+    let value = match (&a.value, &b.value) {
+        (Some(x), Some(y)) => f(x, y),
+        _ => None,
+    };
+    ConstData {
+        value,
+        has_var: a.has_var || b.has_var,
+    }
+}
+
+fn fold_pow(base: &BigRational, exp: &BigRational) -> Option<BigRational> {
+    if !exp.is_integer() {
+        return None;
+    }
+    let e = exp.to_integer().to_i64()?;
+    let mag = e.unsigned_abs();
+    if mag > 1024 {
+        return None;
+    }
+    let mut acc = BigRational::one();
+    let mut b = base.clone();
+    let mut n = mag;
+    while n > 0 {
+        if n & 1 == 1 {
+            acc *= &b;
+        }
+        n >>= 1;
+        if n > 0 {
+            b = &b * &b;
+        }
+    }
+    if e < 0 {
+        if acc.is_zero() {
+            None
+        } else {
+            Some(BigRational::one() / acc)
+        }
+    } else {
+        Some(acc)
+    }
+}
+
+/// Egg analysis that tracks exact constant values per e-class and
+/// folds them into materialized constant leaves.
 #[derive(Debug, Default)]
 pub struct ConstantFoldAnalysis;
 
-impl<L: Language> Analysis<L> for ConstantFoldAnalysis
-where
-    L: 'static,
-{
-    type Data = ConstantValue;
+impl Analysis<MathLang> for ConstantFoldAnalysis {
+    type Data = ConstData;
 
-    fn make(egraph: &mut EGraph<L, Self>, enode: &L, _id: Id) -> Self::Data {
-        // Try to evaluate the enode if all children are constants
-        let data = Self::eval_enode(egraph, enode);
-        data.unwrap_or(ConstantValue::Unknown)
-    }
-
-    fn merge(&mut self, to: &mut Self::Data, from: Self::Data) -> DidMerge {
-        if matches!(to, ConstantValue::Unknown) && from.is_known() {
-            *to = from;
-            DidMerge(true, false)
-        } else if to.is_known() && from.is_known() && to != &from {
-            // Conflicting constants - mark unknown
-            *to = ConstantValue::Unknown;
-            DidMerge(true, false)
-        } else {
-            DidMerge(false, false)
-        }
-    }
-
-    fn modify(egraph: &mut EGraph<L, Self>, id: Id) {
-        // No modification needed for constant folding
-    }
-}
-
-impl ConstantFoldAnalysis {
-    fn eval_enode<L: Language>(egraph: &EGraph<L, Self>, enode: &L) -> Option<ConstantValue> {
-        // This would need to match on the specific language
-        // For now, return None to indicate unknown
-        None
-    }
-}
-
-/// Polynomial detection analysis
-#[derive(Debug, Clone, PartialEq)]
-pub struct PolyInfo {
-    pub is_polynomial: bool,
-    pub variables: Vec<SymbolId>,
-    pub max_degree: usize,
-    pub coeff_type: CoeffType,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CoeffType {
-    Integer,
-    Rational,
-    Float,
-    Mixed,
-    Unknown,
-}
-
-impl Default for PolyInfo {
-    fn default() -> Self {
-        Self {
-            is_polynomial: false,
-            variables: Vec::new(),
-            max_degree: 0,
-            coeff_type: CoeffType::Unknown,
-        }
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct PolynomialAnalysis;
-
-impl<L: Language> Analysis<L> for PolynomialAnalysis
-where
-    L: 'static,
-{
-    type Data = PolyInfo;
-
-    fn make(egraph: &mut EGraph<L, Self>, enode: &L, _id: Id) -> Self::Data {
-        // Would analyze the enode for polynomial structure
-        PolyInfo::default()
-    }
-
-    fn merge(&mut self, to: &mut Self::Data, from: Self::Data) -> DidMerge {
-        if !to.is_polynomial && from.is_polynomial {
-            *to = from;
-            DidMerge(true, false)
-        } else if to.is_polynomial && from.is_polynomial {
-            // Merge variable sets, take max degree
-            let mut merged = to.clone();
-            for var in from.variables {
-                if !merged.variables.contains(&var) {
-                    merged.variables.push(var);
+    fn make(egraph: &mut EGraph<MathLang, Self>, enode: &MathLang, _id: Id) -> Self::Data {
+        use MathLang::*;
+        let any_var = |ids: &[Id]| ids.iter().any(|i| lookup(egraph, i).has_var);
+        match enode {
+            Var(_) => ConstData { value: None, has_var: true },
+            Int(s) => ConstData {
+                value: parse_int(s).map(BigRational::from_integer),
+                has_var: false,
+            },
+            Rat(s) => ConstData { value: parse_rat(s), has_var: false },
+            Float(_) | NoBound => ConstData { value: None, has_var: false },
+            Add([a, b]) => {
+                let (a, b) = (lookup(egraph, a), lookup(egraph, b));
+                fold_binary(&a, &b, |x, y| Some(x + y))
+            }
+            Sub([a, b]) => {
+                let (a, b) = (lookup(egraph, a), lookup(egraph, b));
+                fold_binary(&a, &b, |x, y| Some(x - y))
+            }
+            Mul([a, b]) => {
+                let (a, b) = (lookup(egraph, a), lookup(egraph, b));
+                fold_binary(&a, &b, |x, y| Some(x * y))
+            }
+            Div([a, b]) => {
+                let (a, b) = (lookup(egraph, a), lookup(egraph, b));
+                fold_binary(&a, &b, |x, y| {
+                    if y.is_zero() {
+                        None
+                    } else {
+                        Some(x / y)
+                    }
+                })
+            }
+            Pow([a, b]) => {
+                let (a, b) = (lookup(egraph, a), lookup(egraph, b));
+                fold_binary(&a, &b, fold_pow)
+            }
+            Neg([a]) => {
+                let a = lookup(egraph, a);
+                ConstData {
+                    value: a.value.as_ref().map(|v| -v.clone()),
+                    has_var: a.has_var,
                 }
             }
-            merged.max_degree = merged.max_degree.max(from.max_degree);
-            if to != &merged {
-                *to = merged;
-                DidMerge(true, false)
-            } else {
-                DidMerge(false, false)
-            }
-        } else {
-            DidMerge(false, false)
+            Fun(_, args) => ConstData { value: None, has_var: any_var(args) },
+            Deriv(ids) => ConstData { value: None, has_var: any_var(ids) },
+            Integral(ids) => ConstData { value: None, has_var: any_var(ids) },
+            Limit(ids, _) => ConstData { value: None, has_var: any_var(ids) },
+            Matrix(ids, _) => ConstData { value: None, has_var: any_var(ids) },
+            Piecewise(ids) => ConstData { value: None, has_var: any_var(ids) },
         }
-    }
-
-    fn modify(egraph: &mut EGraph<L, Self>, id: Id) {}
-}
-
-/// Complexity analysis for expression extraction (simpler = better)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Complexity(pub usize);
-
-impl Default for Complexity {
-    fn default() -> Self {
-        Complexity(usize::MAX)
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct ComplexityAnalysis;
-
-impl<L: Language> Analysis<L> for ComplexityAnalysis
-where
-    L: 'static,
-{
-    type Data = Complexity;
-
-    fn make(egraph: &mut EGraph<L, Self>, enode: &L, _id: Id) -> Self::Data {
-        // Compute complexity: 1 for leaf, sum of children + 1 for nodes
-        // This is a placeholder - actual implementation depends on language
-        Complexity(1)
     }
 
     fn merge(&mut self, to: &mut Self::Data, from: Self::Data) -> DidMerge {
-        if from.0 < to.0 {
-            *to = from;
-            DidMerge(true, false)
-        } else {
-            DidMerge(false, false)
+        let before = to.clone();
+        if to.value.is_none() {
+            to.value = from.value.clone();
+        }
+        to.has_var = to.has_var && from.has_var;
+        DidMerge(*to != before, from != *to)
+    }
+
+    fn modify(egraph: &mut EGraph<MathLang, Self>, id: Id) {
+        let Some(v) = egraph[id].data.value.clone() else {
+            return;
+        };
+        let node = const_node(&v);
+        let canon = egraph.find(id);
+        if egraph[canon].nodes.iter().any(|n| n == &node) {
+            return;
+        }
+        let added = egraph.add(node);
+        if egraph.find(added) != canon {
+            egraph.union(id, added);
         }
     }
-
-    fn modify(egraph: &mut EGraph<L, Self>, id: Id) {}
 }
 
-/// Size analysis (number of nodes in AST)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Size(pub usize);
+// ----- Condition helpers for conditional rewrites -----
+//
+// Each mirrors the idioms from egg's own math tutorial: pattern
+// variable names are parsed to `egg::Var` and looked up in the subst.
 
-#[derive(Debug, Default)]
-pub struct SizeAnalysis;
+type MathEgraph = EGraph<MathLang, ConstantFoldAnalysis>;
 
-impl<L: Language> Analysis<L> for SizeAnalysis
-where
-    L: 'static,
-{
-    type Data = Size;
-
-    fn make(egraph: &mut EGraph<L, Self>, enode: &L, _id: Id) -> Self::Data {
-        Size(1)
-    }
-
-    fn merge(&mut self, to: &mut Self::Data, from: Self::Data) -> DidMerge {
-        if from.0 < to.0 {
-            *to = from;
-            DidMerge(true, false)
-        } else {
-            DidMerge(false, false)
-        }
-    }
-
-    fn modify(egraph: &mut EGraph<L, Self>, id: Id) {}
+/// The bound e-class is a known numeric constant.
+pub fn is_const(var: &str) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let var = var.parse().unwrap();
+    move |egraph, _, subst| egraph[subst[var]].data.value.is_some()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// The bound e-class is a known nonzero constant (unknown counts as nonzero).
+pub fn is_not_zero(var: &str) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let var = var.parse().unwrap();
+    move |egraph, _, subst| match &egraph[subst[var]].data.value {
+        Some(v) => !v.is_zero(),
+        None => true,
+    }
+}
 
-    #[test]
-    fn test_constant_value() {
-        let v = ConstantValue::Int(BigInt::from(42));
-        assert!(v.is_known());
-        assert_eq!(v.as_int(), Some(&BigInt::from(42)));
+/// The bound e-class is a known integer constant.
+pub fn is_int(var: &str) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let var = var.parse().unwrap();
+    move |egraph, _, subst| match &egraph[subst[var]].data.value {
+        Some(v) => v.is_integer(),
+        None => false,
+    }
+}
 
-        let v = ConstantValue::Unknown;
-        assert!(!v.is_known());
+/// The bound e-class contains a `Var` node (it is/contains a variable leaf).
+pub fn is_sym(var: &str) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let var = var.parse().unwrap();
+    move |egraph, _, subst| {
+        egraph[subst[var]]
+            .nodes
+            .iter()
+            .any(|n| matches!(n, MathLang::Var(_)))
+    }
+}
+
+/// The bound e-class does not depend on the variable bound to `w`:
+/// either it is a known constant / variable-free, or it is a variable
+/// distinct from `w`.
+pub fn is_const_or_distinct_var(
+    v: &str,
+    w: &str,
+) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let v = v.parse().unwrap();
+    let w = w.parse().unwrap();
+    move |egraph, _, subst| {
+        let (vi, wi) = (subst[v], subst[w]);
+        egraph.find(vi) != egraph.find(wi)
+            && (egraph[vi].data.value.is_some()
+                || !egraph[vi].data.has_var
+                || egraph[vi]
+                    .nodes
+                    .iter()
+                    .any(|n| matches!(n, MathLang::Var(_))))
+    }
+}
+
+/// The bound e-class is a known constant different from -1
+/// (for the integral power rule, which divides by n + 1).
+pub fn is_const_not_neg_one(var: &str) -> impl Fn(&mut MathEgraph, Id, &Subst) -> bool {
+    let var = var.parse().unwrap();
+    move |egraph, _, subst| match &egraph[subst[var]].data.value {
+        Some(v) => *v != BigRational::from_integer(BigInt::from(-1)),
+        None => false,
     }
 }

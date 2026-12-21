@@ -105,12 +105,13 @@ struct PatternHandler {
     extractor: language::EntityExtractor,
 }
 
+#[async_trait]
 impl AiHandler for PatternHandler {
     fn name(&self) -> &str { "pattern_parser" }
 
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
 
-    fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
+    async fn handle(&self, text: &str, intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
         let cmd = language::ParsedCommand {
             intent: intent.clone(),
             confidence: 0.85,
@@ -152,7 +153,6 @@ impl Phi35MiniHandler {
 
 /// Cloud backend handler for Google Colab
 /// Uses Colab's free GPU runtime via notebook API or direct HTTP calls
-#[cfg(feature = "fable")]
 struct ColabHandler {
     notebook_url: Option<String>,
     api_key: Option<String>,
@@ -160,6 +160,7 @@ struct ColabHandler {
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for ColabHandler {
     fn name(&self) -> &str { "colab" }
 
@@ -203,7 +204,6 @@ impl AiHandler for ColabHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl ColabHandler {
     fn new() -> Self {
         Self {
@@ -221,7 +221,6 @@ impl ColabHandler {
 
 /// Cloud handler for Kaggle Kernels
 /// Free GPU (P100/T4) with 30h/week limit
-#[cfg(feature = "fable")]
 struct KaggleHandler {
     username: Option<String>,
     api_token: Option<String>,
@@ -229,6 +228,7 @@ struct KaggleHandler {
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for KaggleHandler {
     fn name(&self) -> &str { "kaggle" }
 
@@ -266,7 +266,6 @@ impl AiHandler for KaggleHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl KaggleHandler {
     fn new() -> Self {
         Self {
@@ -280,7 +279,6 @@ impl KaggleHandler {
 
 /// Hugging Face Inference API handler
 /// Free tier: 30k requests/month, GPUs available
-#[cfg(feature = "fable")]
 struct HuggingFaceHandler {
     api_token: Option<String>,
     client: reqwest::Client,
@@ -288,6 +286,7 @@ struct HuggingFaceHandler {
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for HuggingFaceHandler {
     fn name(&self) -> &str { "huggingface" }
 
@@ -324,7 +323,6 @@ impl AiHandler for HuggingFaceHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl HuggingFaceHandler {
     fn new(model: Option<String>) -> Self {
         Self {
@@ -337,13 +335,13 @@ impl HuggingFaceHandler {
 }
 
 /// GitHub Models (free preview) handler
-#[cfg(feature = "fable")]
 struct GitHubModelsHandler {
     token: Option<String>,
     client: reqwest::Client,
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for GitHubModelsHandler {
     fn name(&self) -> &str { "github_models" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
@@ -359,7 +357,6 @@ impl AiHandler for GitHubModelsHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl GitHubModelsHandler {
     fn new() -> Self {
         Self {
@@ -371,13 +368,13 @@ impl GitHubModelsHandler {
 }
 
 /// Together.ai handler (free tier: $1 credit = ~1M tokens)
-#[cfg(feature = "fable")]
 struct TogetherAIHandler {
     api_key: Option<String>,
     client: reqwest::Client,
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for TogetherAIHandler {
     fn name(&self) -> &str { "together_ai" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
@@ -393,7 +390,6 @@ impl AiHandler for TogetherAIHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl TogetherAIHandler {
     fn new() -> Self {
         Self {
@@ -405,13 +401,13 @@ impl TogetherAIHandler {
 }
 
 /// Replicate handler (free tier available)
-#[cfg(feature = "fable")]
 struct ReplicateHandler {
     api_token: Option<String>,
     client: reqwest::Client,
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for ReplicateHandler {
     fn name(&self) -> &str { "replicate" }
     fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
@@ -427,7 +423,6 @@ impl AiHandler for ReplicateHandler {
     fn priority(&self) -> u32 { self.priority }
 }
 
-#[cfg(feature = "fable")]
 impl ReplicateHandler {
     fn new() -> Self {
         Self {
@@ -438,6 +433,7 @@ impl ReplicateHandler {
     }
 }
 
+#[async_trait]
 impl AiHandler for Phi35MiniHandler {
     fn name(&self) -> &str { "phi35_mini" }
 
@@ -469,6 +465,7 @@ struct CodeLlamaHandler {
     priority: u32,
 }
 
+#[async_trait]
 impl AiHandler for CodeLlamaHandler {
     fn name(&self) -> &str { "codellama" }
 
@@ -529,18 +526,12 @@ impl MultiAiRouter {
             }),
             Box::new(Phi35MiniHandler::new()),
             Box::new(CodeLlamaHandler::new()),
-            #[cfg(feature = "fable")]
-            Box::new(ColabHandler::new()),
-            #[cfg(feature = "fable")]
-            Box::new(KaggleHandler::new()),
-            #[cfg(feature = "fable")]
-            Box::new(HuggingFaceHandler::new(None)),
-            #[cfg(feature = "fable")]
-            Box::new(GitHubModelsHandler::new()),
-            #[cfg(feature = "fable")]
-            Box::new(TogetherAIHandler::new()),
-            #[cfg(feature = "fable")]
-            Box::new(ReplicateHandler::new()),
+                        Box::new(ColabHandler::new()),
+                        Box::new(KaggleHandler::new()),
+                        Box::new(HuggingFaceHandler::new(None)),
+                        Box::new(GitHubModelsHandler::new()),
+                        Box::new(TogetherAIHandler::new()),
+                        Box::new(ReplicateHandler::new()),
         ];
 
         // Sort by priority (lower = higher priority)

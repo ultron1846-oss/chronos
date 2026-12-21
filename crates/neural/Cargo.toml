@@ -10,23 +10,23 @@ chronos-core = { path = "../core" }
 chronos-proof = { path = "../proof", optional = true }
 thiserror = { workspace = true }
 ort = { workspace = true, optional = true }
-tokenizers = { workspace = true, optional = true }
-reqwest = { version = "0.13", optional = true, features = ["json"], default-features = false }
-serde_json = { workspace = true, optional = true }
+tokenizers = { workspace = true }
+reqwest = { version = "0.13", features = ["json"], default-features = false }
+serde_json = { workspace = true }
 rand = { version = "0.8", optional = true }
 getrandom = { version = "0.2", features = ["js"], optional = true }
-regex = { version = "1", optional = true }
+regex = { version = "1" }
 # Local AI dependencies (free, runs in-browser via WebGPU/WASM)
 onnxruntime = { version = "0.0.14", optional = true, features = ["generate-bindings"] }
 # Cloud backend dependencies
-async-trait = { version = "0.1", optional = true }
+async-trait = { version = "0.1" }
 
 [features]
 default = []
-wasm = ["getrandom", "serde_json", "regex", "async-trait"]
+wasm = ["getrandom"]
 onnx = ["ort"]
-fable = ["reqwest", "serde_json", "chronos-core/fable"]
-local_ai = ["onnxruntime", "tokenizers", "chronos-core/fable", "async-trait", "getrandom", "serde_json"]
+fable = ["chronos-core/fable"]
+local_ai = ["onnxruntime", "rand", "chronos-core/fable", "getrandom"]
 proof = ["chronos-proof"]
 
 [dev-dependencies]
