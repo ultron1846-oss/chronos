@@ -1204,7 +1204,183 @@ fn combinatorics_answer(toks: &[String]) -> Option<String> {
 // Geometry formulas with values
 // ---------------------------------------------------------------------------
 
-fn geometry_answer(toks: &[String]) -> Option<String> {
+/// Numbers appearing in raw text (for "(1, 2)" points / "[[2,3],[1,4]]").
+fn raw_numbers(raw: &str) -> Vec<f64> {
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let neg = c == '-'
+            && i + 1 < chars.len()
+            && (chars[i + 1].is_ascii_digit() || chars[i + 1] == '.')
+            && (i == 0 || matches!(chars[i - 1], '(' | ',' | ' ' | '+' | '['));
+        let start_digit = c.is_ascii_digit()
+            || (c == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit());
+        if start_digit || neg {
+            let mut text = String::new();
+            let mut j = i;
+            if neg {
+                text.push('-');
+                j += 1;
+            }
+            while j < chars.len() && (chars[j].is_ascii_digit() || chars[j] == '.') {
+                text.push(chars[j]);
+                j += 1;
+            }
+            if let Ok(v) = text.parse::<f64>() {
+                out.push(v);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn paren_groups(raw: &str) -> Vec<Vec<f64>> {
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '(' {
+            let mut j = i + 1;
+            let mut inner = String::new();
+            while j < chars.len() && chars[j] != ')' {
+                inner.push(chars[j]);
+                j += 1;
+            }
+            if j < chars.len() {
+                let nums = raw_numbers(&inner);
+                if !nums.is_empty() {
+                    out.push(nums);
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Analytic geometry & small linear algebra from raw text:
+/// distance/midpoint/slope between points, dot product,
+/// 2x2 determinant, complex magnitude.
+fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
+    // Determinant of [[a, b], [c, d]] = ad - bc.
+    if has(toks, "determinant") && raw.contains("[[") {
+        let nums = raw_numbers(raw);
+        if nums.len() == 4 {
+            let det = nums[0] * nums[3] - nums[1] * nums[2];
+            return Some(format!(
+                "det = {} \u{00d7} {} \u{2212} {} \u{00d7} {} = {}.",
+                fmt_num(nums[0]),
+                fmt_num(nums[3]),
+                fmt_num(nums[1]),
+                fmt_num(nums[2]),
+                fmt_num(det)
+            ));
+        }
+        return None;
+    }
+
+    // Complex magnitude |a+bi|.
+    if has(toks, "complex") || has(toks, "magnitude") {
+        for cand in raw.split_whitespace() {
+            let cand = cand.trim_matches(|c: char| !c.is_alphanumeric() && c != '+' && c != '-');
+            if !cand.ends_with('i') || cand.len() < 3 {
+                continue;
+            }
+            let body = &cand[..cand.len() - 1];
+            let (re, im) = match body.rfind(['+', '-']) {
+                Some(idx) if idx > 0 => {
+                    let re: f64 = body[..idx].parse().ok()?;
+                    let im_str = &body[idx..];
+                    let im: f64 = im_str.parse().ok()?;
+                    (re, im)
+                }
+                _ => continue,
+            };
+            let mag = (re * re + im * im).sqrt();
+            let disp = cand.trim_start_matches('|').trim_end_matches('|');
+            return Some(format!(
+                "|{}| = \u{221a}({}^2 + {}^2) = {}.",
+                disp,
+                fmt_num(re),
+                fmt_num(im),
+                fmt_num(mag)
+            ));
+        }
+    }
+
+    let groups = paren_groups(raw);
+    if groups.len() < 2 {
+        return None;
+    }
+    let (p, q) = (&groups[0], &groups[1]);
+    if p.len() != q.len() || p.is_empty() {
+        return None;
+    }
+
+    if has(toks, "dot") {
+        let dot: f64 = p.iter().zip(q.iter()).map(|(a, b)| a * b).sum();
+        let show = |g: &[f64]| {
+            g.iter().map(|v| fmt_num(*v)).collect::<Vec<_>>().join(", ")
+        };
+        return Some(format!(
+            "({}) \u{00b7} ({}) = {} ({}).",
+            show(p),
+            show(q),
+            fmt_num(dot),
+            p.iter().zip(q.iter()).map(|(a, b)| format!("{} \u{00d7} {}", fmt_num(*a), fmt_num(*b))).collect::<Vec<_>>().join(" + ")
+        ));
+    }
+    if has(toks, "midpoint") && p.len() == 2 {
+        let mx = (p[0] + q[0]) / 2.0;
+        let my = (p[1] + q[1]) / 2.0;
+        return Some(format!(
+            "Midpoint = (({} + {})/2, ({} + {})/2) = ({}, {}).",
+            fmt_num(p[0]),
+            fmt_num(q[0]),
+            fmt_num(p[1]),
+            fmt_num(q[1]),
+            fmt_num(mx),
+            fmt_num(my)
+        ));
+    }
+    if has(toks, "slope") && p.len() == 2 {
+        let dx = q[0] - p[0];
+        if dx == 0.0 {
+            return Some("The slope is undefined (vertical line).".to_string());
+        }
+        let slope = (q[1] - p[1]) / dx;
+        return Some(format!(
+            "Slope = ({} \u{2212} {}) / ({} \u{2212} {}) = {}.",
+            fmt_num(q[1]),
+            fmt_num(p[1]),
+            fmt_num(q[0]),
+            fmt_num(p[0]),
+            fmt_num(slope)
+        ));
+    }
+    if has(toks, "distance") {
+        let d2: f64 = p.iter().zip(q.iter()).map(|(a, b)| (a - b) * (a - b)).sum();
+        let d = d2.sqrt();
+        return Some(format!(
+            "Distance = \u{221a}({}) = {}.",
+            p.iter().zip(q.iter()).map(|(a, b)| format!("({} \u{2212} {})^2", fmt_num(*a), fmt_num(*b))).collect::<Vec<_>>().join(" + "),
+            fmt_num(d)
+        ));
+    }
+    None
+}
+
+fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
+    if let Some(a) = point_math_answer(toks, raw) {
+        return Some(a);
+    }
     let radius = number_after(toks, "radius").or_else(|| {
         number_after(toks, "diameter").map(|d| d / 2.0)
     });
@@ -2408,6 +2584,21 @@ fn physics_answer(toks: &[String]) -> Option<String> {
         ));
     }
 
+    // Work-energy: W = F \u{00d7} d (constant force along the displacement).
+    if has(toks, "work") {
+        let force = numbers_before_unit(toks, &["newtons", "newton"]).into_iter().next();
+        let dist = numbers_before_unit(toks, &["meters", "metres", "meter", "metre"]).into_iter().next()
+            .or_else(|| number_after(toks, "over"));
+        if let (Some(f), Some(d)) = (force, dist) {
+            return Some(format!(
+                "W = F \u{00d7} d = {} \u{00d7} {} = {} J.",
+                fmt_num(f),
+                fmt_num(d),
+                fmt_num(f * d)
+            ));
+        }
+    }
+
     // Newton's second law F = ma.
     if has(toks, "force") {
         let accel = toks.iter().position(|t| t.contains("m/s") && t != "m/s")
@@ -2749,7 +2940,7 @@ pub fn answer_word_problems(lower: &str, raw: &str) -> Option<String> {
     if let Some(a) = combinatorics_answer(&toks) {
         return Some(a);
     }
-    if let Some(a) = geometry_answer(&toks) {
+    if let Some(a) = geometry_answer(&toks, raw) {
         return Some(a);
     }
     if let Some(a) = physics_answer(&toks) {

@@ -1640,7 +1640,7 @@ mod tests {
     /// exact expected answers, spanning calculus, algebra, number
     /// theory, statistics, combinatorics, geometry, physics,
     /// chemistry, genetics, finance, dates and general knowledge.
-    /// Chronos must answer at least 85% (substring match on the
+    /// Chronos must answer at least 90% (substring match on the
     /// expected value). Misses are printed on failure.
     #[test]
     fn hle_style_benchmark() {
@@ -1743,6 +1743,15 @@ mod tests {
             ("future value of 5000 dollars at 6 percent compounded monthly for 2 years", "5635"),
             ("monthly payment on a loan of 10000 dollars at 6 percent for 5 years", "193.3"),
             ("third side of a triangle with sides 3 and 4 and included angle 60 degrees using law of cosines", "3.6055"),
+            ("magnitude of the complex number 3+4i", "= 5"),
+            ("determinant of [[2, 3], [1, 4]]", "= 5"),
+            ("dot product of (1, 2, 3) and (4, 5, 6)", "= 32"),
+            ("midpoint of (1, 2) and (5, 8)", "(3, 5)"),
+            ("distance between (0, 0) and (3, 4)", "= 5"),
+            ("slope of the line through (1, 2) and (3, 8)", "= 3"),
+            ("work done by a 10 newton force over 5 meters", "50"),
+            ("escape velocity of the earth", "11.2"),
+            ("melting point of gold", "1,064"),
         ];
         let mut passed = 0usize;
         let mut misses: Vec<String> = Vec::new();
@@ -1756,7 +1765,7 @@ mod tests {
         }
         let total = BENCH.len();
         assert!(
-            passed * 100 >= total * 85,
+            passed * 100 >= total * 90,
             "accuracy {passed}/{total} ({:.1}%)\nmisses:\n{}",
             passed as f64 * 100.0 / total as f64,
             misses.join("\n")

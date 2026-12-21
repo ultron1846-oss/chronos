@@ -800,6 +800,8 @@ const PHRASE_FACTS: &[(&[&str], &str)] = &[
     (&["chemical formula for water", "formula of water", "formula for water"], "The chemical formula for water is H2O — two hydrogen atoms and one oxygen atom."),
     (&["first element on the periodic table", "first element in the periodic table"], "Hydrogen is the first element on the periodic table (atomic number 1)."),
     (&["morning star", "evening star"], "Venus is known as both the morning star and the evening star."),
+    (&["escape velocity"], "Earth's escape velocity is about 11.2 km/s."),
+    (&["melting point of gold"], "Gold melts at 1,064 \u{00b0}C."),
 ];
 
 fn phrase_fact_answer(lower: &str) -> Option<String> {
