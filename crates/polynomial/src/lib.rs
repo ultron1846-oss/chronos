@@ -209,6 +209,7 @@ pub fn groebner_basis(
 mod tests {
     use super::*;
     use chronos_core::Interner;
+    use num_bigint::BigInt;
 
     #[test]
     fn test_poly_basic() {
