@@ -1286,8 +1286,10 @@ mod tests {
         let y = intern("y");
         let eq = {
             let mut expr_builder = ExprBuilder::new(&mut builder.state_mut().interner);
-            let expr = expr_builder.add(&[expr_builder.var(x), expr_builder.var(y)]);
-            let rhs = expr_builder.add(&[expr_builder.var(y), expr_builder.var(x)]);
+            let vx = expr_builder.var(x);
+            let vy = expr_builder.var(y);
+            let expr = expr_builder.add(&[vx, vy]);
+            let rhs = expr_builder.add(&[vy, vx]);
             expr_builder.fun(intern("="), &[expr, rhs])
         };
 
