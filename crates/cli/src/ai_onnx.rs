@@ -205,7 +205,7 @@ impl OnnxCommander {
     ) -> Result<String, CommanderError> {
         let encoding = self
             .tokenizer
-            .encode(prompt.as_str(), true)
+            .encode(prompt, true)
             .map_err(|e| CommanderError::TokenizerError(e.to_string()))?;
         let prompt_ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
 
