@@ -1608,8 +1608,21 @@ mod tests {
 
     #[test]
     fn test_unknown_english_is_honest() {
-        let a = ask("Who wrote Hamlet?").expect("fallback expected");
+        // Genuinely outside both the math patterns and the
+        // general-knowledge tables: must get the honest fallback.
+        // ("Who wrote Hamlet?" now gets a real answer — Shakespeare —
+        // from the knowledge base, so it no longer serves here.)
+        let a = ask("Who wrote the Adventures of Zorblax the Magnificent?")
+            .expect("fallback expected");
         assert!(a.contains("don't know"), "got: {}", a);
+    }
+
+    #[test]
+    fn test_general_knowledge_question() {
+        let a = ask("Who wrote Hamlet?").expect("knowledge answer expected");
+        assert!(a.contains("Shakespeare"), "got: {}", a);
+        let a = ask("What is the capital of Norway?").expect("knowledge answer expected");
+        assert!(a.contains("Oslo"), "got: {}", a);
     }
 
     #[test]
