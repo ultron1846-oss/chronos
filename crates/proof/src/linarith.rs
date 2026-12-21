@@ -235,16 +235,38 @@ impl FourierMotzkin {
 }
 
 impl LinIneq {
+    /// Evaluate a variable-free linear expression to a constant.
+    /// Fourier-Motzkin combinations produce un-folded forms like
+    /// `1 * (-x + 0) + 1 * (x + 0)`, so contradiction detection must
+    /// evaluate constant expressions rather than match on `Const`.
+    fn const_value(expr: &LinArithExpr) -> Option<BigRational> {
+        match expr {
+            LinArithExpr::Var(_) => None,
+            LinArithExpr::Const(c) => Some(c.clone()),
+            LinArithExpr::Add(args) => {
+                let mut sum = BigRational::zero();
+                for a in args {
+                    sum += Self::const_value(a)?;
+                }
+                Some(sum)
+            }
+            LinArithExpr::Mul(s, e) => Some(s.clone() * Self::const_value(e)?),
+        }
+    }
+
     fn is_contradiction(&self) -> bool {
         // Check if inequality is of form 0 < 0, 1 ≤ 0, etc.
-        match (&self.lhs, &self.rhs, self.relation) {
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Eq) => l != r,
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Ne) => l == r,
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Lt) => l >= r,
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Le) => l > r,
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Gt) => l <= r,
-            (LinArithExpr::Const(l), LinArithExpr::Const(r), Relation::Ge) => l < r,
-            _ => false,
+        if let (Some(l), Some(r)) = (Self::const_value(&self.lhs), Self::const_value(&self.rhs)) {
+            match self.relation {
+                Relation::Eq => l != r,
+                Relation::Ne => l == r,
+                Relation::Lt => l >= r,
+                Relation::Le => l > r,
+                Relation::Gt => l <= r,
+                Relation::Ge => l < r,
+            }
+        } else {
+            false
         }
     }
 }
