@@ -91,7 +91,7 @@ impl LatexParser {
             Rule::function => {
                 let mut inner = pair.into_inner();
                 let name_pair = inner.next().unwrap();
-                let name = name_pair.as_str();
+                let name = name_pair.as_str().trim_start_matches('\\');
                 let sym = chronos_core::symbol::intern(name);
 
                 let mut args = Vec::new();
@@ -111,34 +111,39 @@ impl LatexParser {
                 let var = chronos_core::symbol::intern(var_name);
                 Ok(builder.deriv(expr, var))
             }
-            Rule::integral => {
+            Rule::fraction => {
                 let mut inner = pair.into_inner();
-                let mut expr = None;
+                let num = Self::parse_pair(builder, inner.next().unwrap())?;
+                let den = Self::parse_pair(builder, inner.next().unwrap())?;
+                Ok(builder.div(num, den))
+            }
+            Rule::integral => {
+                // Inner pairs arrive in grammar order: [lower?, upper?, body]
+                // expressions followed by the variable.
+                let mut exprs = Vec::new();
                 let mut var = None;
-                let mut lower = None;
-                let mut upper = None;
-
-                for p in inner {
+                for p in pair.into_inner() {
                     match p.as_rule() {
-                        Rule::expression if expr.is_none() => {
-                            expr = Some(Self::parse_pair(builder, p)?);
-                        }
-                        Rule::variable if var.is_none() => {
-                            let name = p.as_str();
-                            var = Some(chronos_core::symbol::intern(name));
-                        }
-                        Rule::expression if lower.is_none() && expr.is_some() => {
-                            lower = Some(Self::parse_pair(builder, p)?);
-                        }
-                        Rule::expression if upper.is_none() && lower.is_some() => {
-                            upper = Some(Self::parse_pair(builder, p)?);
+                        Rule::expression => exprs.push(Self::parse_pair(builder, p)?),
+                        Rule::variable => {
+                            var = Some(chronos_core::symbol::intern(p.as_str().trim()));
                         }
                         _ => {}
                     }
                 }
+                let (lower, upper, body) = match exprs.len() {
+                    1 => (None, None, exprs[0]),
+                    3 => (Some(exprs[0]), Some(exprs[1]), exprs[2]),
+                    n => {
+                        return Err(ParseError::UnexpectedToken {
+                            expected: "integral body with 0 or 2 bounds".to_string(),
+                            found: format!("{} expressions", n),
+                        });
+                    }
+                };
 
                 Ok(builder.integral(
-                    expr.unwrap(),
+                    body,
                     var.unwrap(),
                     lower,
                     upper,

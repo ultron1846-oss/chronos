@@ -4,25 +4,27 @@ expression = { term ~ (add_sub ~ term)* }
 term = { factor ~ (mul_div ~ factor)* }
 factor = { power }
 power = { atom ~ (power_op ~ atom)? }
-atom = { number | variable | function | group | derivative | integral | limit | matrix | piecewise }
+atom = { number | function | variable | group | derivative | fraction | integral | limit | matrix | piecewise }
 
 number = { float | integer }
-integer = { "-" ~ DIGIT+ | DIGIT+ }
-float = { "-" ~ DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." }
+integer = @{ "-"? ~ DIGIT+ }
+float = @{ "-"? ~ DIGIT+ ~ "." ~ DIGIT* }
 
-variable = { LETTER+ }
+variable = @{ LETTER+ }
 function = { function_name ~ "(" ~ expression? ~ ("," ~ expression)* ~ ")" }
-function_name = { "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "exp" | "log" | "ln" | "sqrt" | "abs" | "floor" | "ceil" | "sum" | "prod" | "lim" }
+function_name = @{ "\\"? ~ ("sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "exp" | "log" | "ln" | "sqrt" | "abs" | "floor" | "ceil" | "sum" | "prod" | "lim") }
+
+fraction = { "\\frac" ~ "{" ~ expression ~ "}" ~ "{" ~ expression ~ "}" }
 
 group = { "(" ~ expression ~ ")" | "{" ~ expression ~ "}" | "\\left(" ~ expression ~ "\\right)" | "\\left[" ~ expression ~ "\\right]" | "\\left\\{" ~ expression ~ "\\right\\}" }
 
 add_sub = { "+" | "-" }
-mul_div = { "*" | "\\cdot" | "\\times" | "/" | "\\frac" ~ "{" ~ expression ~ "}" ~ "{" ~ expression ~ "}" }
+mul_div = { "*" | "\\cdot" | "\\times" | "/" }
 power_op = { "^" | "**" }
 
 derivative = { "\\frac" ~ "{" ~ "\\partial" ~ expression ~ "}" ~ "{" ~ "\\partial" ~ variable ~ "}" | "\\frac" ~ "{" ~ "d" ~ expression ~ "}" ~ "{" ~ "d" ~ variable ~ "}" | "d" ~ expression ~ "/" ~ "d" ~ variable }
 
-integral = { "\\int" ~ ( "_" ~ expression )? ~ ( "^" ~ expression )? ~ expression ~ "\\,"? ~ "d" ~ variable }
+integral = { "\\int" ~ ( "_" ~ "{"? ~ expression ~ "}"? )? ~ ( "^" ~ "{"? ~ expression ~ "}"? )? ~ expression ~ "\\,"? ~ "d" ~ variable }
 
 limit = { "\\lim" ~ "_" ~ "{" ~ variable ~ "\\to" ~ expression ~ "}" ~ expression }
 

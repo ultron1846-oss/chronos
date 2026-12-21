@@ -7,12 +7,12 @@ power = { atom ~ (power_op ~ atom)? }
 atom = { number | function | derivative | integral | limit | variable | group | matrix | piecewise }
 
 number = { float | integer }
-integer = { "-" ~ DIGIT+ | DIGIT+ }
-float = { "-" ~ DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." ~ DIGIT+ | DIGIT+ ~ "." }
+integer = @{ "-"? ~ DIGIT+ }
+float = @{ "-"? ~ DIGIT+ ~ "." ~ DIGIT* }
 
-variable = { LETTER+ }
+variable = @{ LETTER+ }
 function = { function_name ~ "(" ~ expression? ~ ("," ~ expression)* ~ ")" }
-function_name = { "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "exp" | "log" | "ln" | "sqrt" | "abs" | "floor" | "ceil" | "sum" | "prod" | "lim" }
+function_name = @{ "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "exp" | "log" | "ln" | "sqrt" | "abs" | "floor" | "ceil" | "sum" | "prod" | "lim" }
 
 group = { "(" ~ expression ~ ")" | "[" ~ expression ~ "]" | "{" ~ expression ~ "}" }
 

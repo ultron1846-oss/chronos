@@ -100,8 +100,17 @@ impl SymbolTable {
 /// Global symbol table instance
 static mut GLOBAL_SYMBOL_TABLE: Option<SymbolTable> = None;
 
+/// Serializes access to the global symbol table. The table is only
+/// ever appended to (existing strings are never mutated or removed),
+/// so the `&'static str` references handed out by `symbol_str` stay
+/// valid after the lock is released. Without this lock, concurrent
+/// interning from multiple threads races on the internal Vec and
+/// loses pushes, producing out-of-range ids ("<unknown>").
+static SYMBOL_TABLE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Initialize the global symbol table (idempotent)
 pub fn init_symbol_table() {
+    let _guard = SYMBOL_TABLE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     unsafe {
         GLOBAL_SYMBOL_TABLE.get_or_insert_with(SymbolTable::new);
     }
@@ -116,11 +125,13 @@ pub fn global_symbol_table() -> &'static mut SymbolTable {
 
 /// Intern a string globally
 pub fn intern(s: &str) -> SymbolId {
+    let _guard = SYMBOL_TABLE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     global_symbol_table().intern(s)
 }
 
 /// Get string for a global SymbolId
 pub fn symbol_str(id: SymbolId) -> &'static str {
+    let _guard = SYMBOL_TABLE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     global_symbol_table().get(id).unwrap_or("<unknown>")
 }
 
