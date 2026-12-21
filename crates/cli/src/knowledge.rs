@@ -718,6 +718,7 @@ fn count_answer(lower: &str) -> Option<String> {
             ("octagon", 8),
             ("nonagon", 9),
             ("decagon", 10),
+            ("dodecagon", 12),
         ];
         for (shape, n) in SHAPES {
             if has(shape) {
@@ -802,6 +803,12 @@ const PHRASE_FACTS: &[(&[&str], &str)] = &[
     (&["morning star", "evening star"], "Venus is known as both the morning star and the evening star."),
     (&["escape velocity"], "Earth's escape velocity is about 11.2 km/s."),
     (&["melting point of gold"], "Gold melts at 1,064 \u{00b0}C."),
+    (&["largest continent"], "Asia is the largest continent by land area."),
+    (&["smallest continent"], "Australia is the smallest continent by land area."),
+    (&["deepest lake"], "Lake Baikal in Siberia is the deepest lake in the world, about 1,642 metres deep."),
+    (&["first person in space", "first human in space"], "Yuri Gagarin was the first person in space, aboard Vostok 1 in 1961."),
+    (&["titanic sink", "titanic sank", "when did the titanic"], "The Titanic sank on 15 April 1912 after hitting an iceberg."),
+    (&["printing press"], "Johannes Gutenberg developed the movable-type printing press in Europe around 1440."),
     (&["continents"], "There are 7 continents on Earth."),
     (&["how many oceans", "oceans are there"], "There are 5 oceans on Earth."),
     (&["deepest ocean trench", "deepest point in the ocean", "deepest part of the ocean", "mariana trench"], "The Mariana Trench is the deepest ocean trench, about 11 km below the surface."),

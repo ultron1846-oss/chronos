@@ -916,19 +916,101 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
     {
         let ns = int_numbers(toks);
         if ns.len() >= 2 {
-            let g = gcd_i64(ns[0], ns[1]);
-            return Some(format!("gcd({}, {}) = {}.", ns[0], ns[1], g));
+            let g = ns[1..].iter().fold(ns[0], |acc, &v| gcd_i64(acc, v));
+            let list: Vec<String> = ns.iter().map(|v| v.to_string()).collect();
+            return Some(format!("gcd({}) = {}.", list.join(", "), g));
         }
         return None;
     }
     if text_has("lcm") || (text_has("least") && text_has("multiple")) {
         let ns = int_numbers(toks);
-        if ns.len() >= 2 && ns[0] != 0 && ns[1] != 0 {
-            let g = gcd_i64(ns[0], ns[1]) as i128;
-            let l = (ns[0] as i128 / g * ns[1] as i128).abs();
-            return Some(format!("lcm({}, {}) = {}.", ns[0], ns[1], l));
+        if ns.len() >= 2 && ns.iter().all(|&v| v != 0) {
+            let mut l: i128 = (ns[0] as i128).abs();
+            for &v in &ns[1..] {
+                let vv = (v as i128).abs();
+                let (mut a, mut b) = (l, vv);
+                while b != 0 {
+                    let t = a % b;
+                    a = b;
+                    b = t;
+                }
+                let g = a.max(1);
+                l = l / g * vv;
+            }
+            let list: Vec<String> = ns.iter().map(|v| v.to_string()).collect();
+            return Some(format!("lcm({}) = {}.", list.join(", "), l));
         }
         return None;
+    }
+
+    // Prime-factor extremes: "greatest prime factor of 84".
+    if text_has("prime") && text_has("factor") {
+        if let Some(n) = all_numbers(toks)
+            .into_iter()
+            .find_map(|v| as_int(v).filter(|x| *x > 1))
+        {
+            let mut m = n as u64;
+            let mut largest: u64 = 1;
+            let mut smallest: u64 = 0;
+            let mut d: u64 = 2;
+            while d.saturating_mul(d) <= m {
+                if m % d == 0 {
+                    if smallest == 0 {
+                        smallest = d;
+                    }
+                    largest = d;
+                    while m % d == 0 {
+                        m /= d;
+                    }
+                }
+                d += 1;
+            }
+            if m > 1 {
+                if smallest == 0 {
+                    smallest = m;
+                }
+                largest = m;
+            }
+            if text_has("smallest") || text_has("least") {
+                return Some(format!(
+                    "The smallest prime factor of {} is = {}.",
+                    n, smallest
+                ));
+            }
+            return Some(format!(
+                "The largest prime factor of {} is = {}.",
+                n, largest
+            ));
+        }
+        return None;
+    }
+
+    // Prime sums/counts over a range: "sum of primes between 1 and 20",
+    // "how many prime numbers are between 1 and 50".
+    if text_has("prime") && text_has("between") {
+        let ns = int_numbers(toks);
+        if ns.len() >= 2 {
+            let (lo, hi) = (ns[0].min(ns[1]), ns[0].max(ns[1]));
+            let primes: Vec<i64> = (lo..=hi)
+                .filter(|&v| v >= 2 && is_prime(v as u64))
+                .collect();
+            if text_has("sum") {
+                let s: i64 = primes.iter().sum();
+                return Some(format!(
+                    "Sum of primes between {} and {} = {}.",
+                    lo, hi, s
+                ));
+            }
+            if text_has("how") || text_has("many") || text_has("count") {
+                return Some(format!(
+                    "There are {} prime numbers between {} and {} (= {}).",
+                    primes.len(),
+                    lo,
+                    hi,
+                    primes.len()
+                ));
+            }
+        }
     }
 
     // Primes.
@@ -1016,6 +1098,30 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 fn statistics_answer(toks: &[String]) -> Option<String> {
+    // Weighted average: "weighted average of 80 with weight 2 and 90 with weight 3".
+    if has(toks, "weighted") && has(toks, "average") {
+        let mut sum = 0.0f64;
+        let mut wsum = 0.0f64;
+        let mut pairs = 0usize;
+        for (i, t) in toks.iter().enumerate() {
+            if t == "weight" || t == "weights" {
+                let w = next_number_from(toks, i + 1).map(|(v, _)| v);
+                let v = value_ending_before(toks, i);
+                if let (Some(w), Some(v)) = (w, v) {
+                    sum += v * w;
+                    wsum += w;
+                    pairs += 1;
+                }
+            }
+        }
+        if pairs >= 2 && wsum != 0.0 {
+            return Some(format!(
+                "The weighted average = {}.",
+                fmt_num(sum / wsum)
+            ));
+        }
+        return None;
+    }
     // Z-score: "z-score of a value of 80 when the mean is 70..."
     if has(toks, "z-score") || (has(toks, "z") && has(toks, "score")) {
         let value = number_after(toks, "value").or_else(|| all_numbers(toks).into_iter().next());
@@ -1566,6 +1672,24 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
     if let Some(a) = point_math_answer(toks, raw) {
         return Some(a);
     }
+    // Pressure = force / area. Lives here (top of geometry) so the
+    // square-area branch below cannot hijack "square meters" phrasing.
+    if has(toks, "pressure") && has(toks, "force") {
+        let f = number_after(toks, "force");
+        let a = number_after(toks, "area");
+        if let (Some(f), Some(a)) = (f, a) {
+            if a > 0.0 {
+                return Some(format!(
+                    "pressure = {} / {} = {} Pa.",
+                    fmt_num(f),
+                    fmt_num(a),
+                    fmt_num(f / a)
+                ));
+            }
+        }
+        return None;
+    }
+
     let radius = number_after(toks, "radius").or_else(|| {
         number_after(toks, "diameter").map(|d| d / 2.0)
     });
@@ -1605,6 +1729,50 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
                 fmt_num(r),
                 fmt_num(h),
                 fmt_num(PI * r * r * h)
+            ));
+        }
+    }
+
+    if has(toks, "sector") && has(toks, "area") {
+        let ang = number_after(toks, "angle").or_else(|| {
+            numbers_before_unit(toks, &["degrees", "degree"])
+                .into_iter()
+                .next()
+        });
+        if let (Some(r), Some(a)) = (radius, ang) {
+            return Some(format!(
+                "Sector area = ({}°/360°) \u{00d7} \u{03c0} \u{00d7} {}^2 \u{2248} {}.",
+                fmt_num(a),
+                fmt_num(r),
+                fmt_num(a / 360.0 * PI * r * r)
+            ));
+        }
+    }
+
+    if has(toks, "arc") && has(toks, "length") {
+        let ang = number_after(toks, "angle").or_else(|| {
+            numbers_before_unit(toks, &["degrees", "degree"])
+                .into_iter()
+                .next()
+        });
+        if let (Some(r), Some(a)) = (radius, ang) {
+            return Some(format!(
+                "Arc length = ({}°/360°) \u{00d7} 2 \u{00d7} \u{03c0} \u{00d7} {} \u{2248} {}.",
+                fmt_num(a),
+                fmt_num(r),
+                fmt_num(a / 360.0 * 2.0 * PI * r)
+            ));
+        }
+    }
+
+    if has(toks, "cube") && has(toks, "surface") {
+        if let Some(sd) = number_after(toks, "side")
+            .or_else(|| all_numbers(toks).into_iter().next())
+        {
+            return Some(format!(
+                "Surface area = 6s\u{00b2} = 6 \u{00d7} {}^2 = {}.",
+                fmt_num(sd),
+                fmt_num(6.0 * sd * sd)
             ));
         }
     }
@@ -1703,6 +1871,32 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
             if has(toks, "area") {
                 return Some(format!("Area = {}² = {}.", fmt_num(s), fmt_num(s * s)));
             }
+        }
+    }
+
+    // Diagonal of a square: s*sqrt(2).
+    if has(toks, "square") && has(toks, "diagonal") {
+        if let Some(sd) = number_after(toks, "side")
+            .or_else(|| all_numbers(toks).into_iter().next())
+        {
+            return Some(format!(
+                "Diagonal = {} \u{00d7} \u{221a}2 = {}.",
+                fmt_num(sd),
+                fmt_num(sd * std::f64::consts::SQRT_2)
+            ));
+        }
+    }
+
+    // Height of an equilateral triangle: s*sqrt(3)/2.
+    if has(toks, "equilateral") && has(toks, "height") {
+        if let Some(sd) = number_after(toks, "side")
+            .or_else(|| all_numbers(toks).into_iter().next())
+        {
+            return Some(format!(
+                "Height = {} \u{00d7} \u{221a}3/2 = {}.",
+                fmt_num(sd),
+                fmt_num(sd * 3.0f64.sqrt() / 2.0)
+            ));
         }
     }
 
@@ -1820,6 +2014,36 @@ fn percent_value(toks: &[String]) -> Option<(f64, usize)> {
 }
 
 fn finance_answer(toks: &[String]) -> Option<String> {
+    // Tax amount: "how much tax is 8% on 250 dollars".
+    if has(toks, "tax") {
+        if let Some((pct, pidx)) = percent_value(toks) {
+            let amount = {
+                let mut found = None;
+                let mut i = 0;
+                while i < toks.len() && found.is_none() {
+                    match parse_number_at(toks, i) {
+                        Some((v, next)) => {
+                            if i != pidx {
+                                found = Some(v);
+                            }
+                            i = next;
+                        }
+                        None => i += 1,
+                    }
+                }
+                found
+            };
+            if let Some(a) = amount {
+                return Some(format!(
+                    "tax = {}% of {} = {}.",
+                    fmt_num(pct),
+                    fmt_num(a),
+                    fmt_num(a * pct / 100.0)
+                ));
+            }
+        }
+    }
+
     // Percent increase/decrease: "from 80 to 100 ... percent increase"
     if (has(toks, "increase") || has(toks, "decrease") || has(toks, "change"))
         && (has(toks, "percent") || toks.iter().any(|t| t.ends_with('%')))
@@ -2134,7 +2358,176 @@ fn finance_answer(toks: &[String]) -> Option<String> {
 // Algebra templates: sum/difference, sum/product, ages, motion, work
 // ---------------------------------------------------------------------------
 
+/// Parse one polynomial term token like "x^2", "3x^2", "5x", "7".
+/// Returns (coefficient, power).
+fn parse_poly_term(body: &str) -> Option<(f64, usize)> {
+    if let Some(xpos) = body.find('x') {
+        let coef_s = &body[..xpos];
+        let coef: f64 = if coef_s.is_empty() {
+            1.0
+        } else {
+            coef_s.parse().ok()?
+        };
+        let rest = &body[xpos + 1..];
+        let power: usize = if rest.is_empty() {
+            1
+        } else if let Some(e) = rest.strip_prefix('^') {
+            e.parse().ok()?
+        } else {
+            return None;
+        };
+        if power > 12 {
+            return None;
+        }
+        Some((coef, power))
+    } else {
+        Some((body.parse::<f64>().ok()?, 0))
+    }
+}
+
+/// Parse a sum of simple polynomial terms (in `x`) into coefficients
+/// indexed by power: result[p] is the coefficient of x^p. Tokens are
+/// whitespace-separated terms with optional standalone "-" separators
+/// ("+" tokens never survive the tokenizer, which is fine: additions
+/// are the default). Returns `None` on any token that is not a term.
+fn parse_poly(toks: &[String]) -> Option<Vec<f64>> {
+    let mut coeffs: Vec<f64> = Vec::new();
+    let mut pending_sign = 1.0f64;
+    let mut any = false;
+    for t in toks {
+        if t == "-" {
+            pending_sign = -1.0;
+            continue;
+        }
+        if t == "+" {
+            pending_sign = 1.0;
+            continue;
+        }
+        let (sgn, body) = match t.strip_prefix('-') {
+            Some(r) => (-pending_sign, r),
+            None => (pending_sign, t.as_str()),
+        };
+        pending_sign = 1.0;
+        let (coef, power) = parse_poly_term(body)?;
+        if coeffs.len() <= power {
+            coeffs.resize(power + 1, 0.0);
+        }
+        coeffs[power] += sgn * coef;
+        any = true;
+    }
+    if any {
+        Some(coeffs)
+    } else {
+        None
+    }
+}
+
 fn algebra_answer(toks: &[String]) -> Option<String> {
+    // Quadratic equation with = 0 RHS: "solve x^2 - 5x + 6 = 0".
+    if has(toks, "solve") && toks.iter().any(|t| t.contains("^2")) {
+        let start = toks.iter().position(|t| t == "solve").unwrap_or(0) + 1;
+        let end = toks[start..]
+            .iter()
+            .position(|t| t == "for")
+            .map(|r| start + r)
+            .unwrap_or(toks.len());
+        // Only trust the parse when the RHS really is 0: the "=" token
+        // is dropped by the tokenizer, so a trailing "0" token right
+        // before "for"/end is our evidence. Other RHS values are left
+        // to the symbolic solver downstream.
+        let rhs_is_zero =
+            end > start && parse_digit_token(&toks[end - 1]) == Some(0.0);
+        if rhs_is_zero {
+            if let Some(coeffs) = parse_poly(&toks[start..end]) {
+                let a = coeffs.get(2).copied().unwrap_or(0.0);
+                let b = coeffs.get(1).copied().unwrap_or(0.0);
+                let c = coeffs.get(0).copied().unwrap_or(0.0);
+                if a != 0.0 {
+                    let disc = b * b - 4.0 * a * c;
+                    if disc >= 0.0 {
+                        let sq = disc.sqrt();
+                        let r1 = (-b - sq) / (2.0 * a);
+                        let r2 = (-b + sq) / (2.0 * a);
+                        if disc == 0.0 {
+                            return Some(format!("x = {} (a double root).", fmt_num(r1)));
+                        }
+                        let (lo, hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
+                        return Some(format!(
+                            "The roots are {} and {} (x = {} or x = {}).",
+                            fmt_num(lo),
+                            fmt_num(hi),
+                            fmt_num(lo),
+                            fmt_num(hi)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Derivative at a point: "derivative of 3x^2 + 2x - 5 at x = 4".
+    if has(toks, "derivative") && has(toks, "at") {
+        let of_idx = toks.iter().position(|t| t == "of");
+        let at_idx = toks.iter().position(|t| t == "at");
+        if let (Some(of_i), Some(at_i)) = (of_idx, at_idx) {
+            if at_i > of_i + 1 {
+                if let Some(coeffs) = parse_poly(&toks[of_i + 1..at_i]) {
+                    if let Some(x) = next_number_from(toks, at_i + 1).map(|(v, _)| v) {
+                        let deriv: f64 = coeffs
+                            .iter()
+                            .enumerate()
+                            .skip(1)
+                            .map(|(p, c)| c * p as f64 * x.powi(p as i32 - 1))
+                            .sum();
+                        return Some(format!(
+                            "f'({}) = {} (the derivative of the polynomial at x = {}).",
+                            fmt_num(x),
+                            fmt_num(deriv),
+                            fmt_num(x)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Definite integral of a polynomial: "integral of x^2 from 0 to 3".
+    if has(toks, "integral") && has(toks, "from") {
+        let int_i = toks.iter().position(|t| t == "integral").unwrap_or(0);
+        if let Some(fi) = toks.iter().position(|t| t == "from") {
+            if fi > int_i + 1 {
+                let mut start = int_i + 1;
+                if toks[start] == "of" {
+                    start += 1;
+                }
+                if let Some(coeffs) = parse_poly(&toks[start..fi]) {
+                    let a = number_after(toks, "from");
+                    let b = toks[fi..]
+                        .iter()
+                        .position(|t| t == "to")
+                        .and_then(|r| next_number_from(toks, fi + r + 1))
+                        .map(|(v, _)| v);
+                    if let (Some(a), Some(b)) = (a, b) {
+                        let anti = |x: f64| -> f64 {
+                            coeffs
+                                .iter()
+                                .enumerate()
+                                .map(|(p, c)| c / (p as f64 + 1.0) * x.powi(p as i32 + 1))
+                                .sum()
+                        };
+                        let val = anti(b) - anti(a);
+                        return Some(format!(
+                            "Integral from {} to {} = {}.",
+                            fmt_num(a),
+                            fmt_num(b),
+                            fmt_num(val)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
     // Sum & product.
     if has(toks, "sum") && has(toks, "product") {
         let s = number_after_is(toks, "sum");
@@ -3259,6 +3652,47 @@ fn chemistry_answer(toks: &[String], raw: &str) -> Option<String> {
                         fmt_num(mg / m)
                     ));
                 }
+            }
+        }
+    }
+
+    // Grams from moles (reverse of the block above):
+    // "how many grams are in 2 moles of CO2".
+    if has(toks, "moles") && !has(toks, "pressure") {
+        let n_mol = numbers_before_unit(toks, &["moles", "mole"])
+            .into_iter()
+            .next();
+        if let Some(n) = n_mol {
+            let mut mm: Option<f64> = None;
+            if has(toks, "water") {
+                mm = Some(18.015);
+            } else {
+                for cand in raw.split_whitespace() {
+                    let cand = cand.trim_matches(|c: char| {
+                        !c.is_alphanumeric() && c != '(' && c != ')'
+                    });
+                    if cand.len() > 16
+                        || !cand
+                            .chars()
+                            .next()
+                            .map(|c| c.is_ascii_uppercase())
+                            .unwrap_or(false)
+                    {
+                        continue;
+                    }
+                    if let Some(m) = formula_mass(cand) {
+                        mm = Some(m);
+                        break;
+                    }
+                }
+            }
+            if let Some(m) = mm {
+                return Some(format!(
+                    "{} moles \u{00d7} {} g/mol = {} grams.",
+                    fmt_num(n),
+                    fmt_num(m),
+                    fmt_num(n * m)
+                ));
             }
         }
     }
