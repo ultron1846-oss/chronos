@@ -1331,6 +1331,15 @@ fn from_pattern(toks: &[String], keyword: &str) -> Option<(i64, i64)> {
 fn combinatorics_answer(toks: &[String]) -> Option<String> {
     // Probability of heads / dice roll.
     if has(toks, "probability") {
+        // Both heads: "probability of getting both heads when flipping two coins".
+        if has(toks, "both") && has(toks, "heads") {
+            let n = all_numbers(toks)
+                .into_iter()
+                .find_map(|v| as_int(v).filter(|x| (1..=50).contains(x)))
+                .unwrap_or(2);
+            let prob = 0.5f64.powi(n as i32);
+            return Some(format!("P = (1/2)^{} = {}.", n, fmt_num(prob)));
+        }
         // Marbles: "4 red marbles and 6 blue marbles, probability of red".
         if has(toks, "marbles") || has(toks, "marble") {
             let reds = toks
@@ -1660,6 +1669,30 @@ fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
         }
     }
 
+    // Vector magnitude from a single point: |(3, 4)| = 5.
+    if has(toks, "vector") && has(toks, "magnitude") {
+        let groups1 = paren_groups(raw);
+        if groups1.len() == 1 && groups1[0].len() >= 2 {
+            let mag: f64 = groups1[0].iter().map(|v| v * v).sum::<f64>().sqrt();
+            let show = groups1[0]
+                .iter()
+                .map(|v| fmt_num(*v))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let squares = groups1[0]
+                .iter()
+                .map(|v| format!("{}^2", fmt_num(*v)))
+                .collect::<Vec<_>>()
+                .join(" + ");
+            return Some(format!(
+                "magnitude of ({}) = \u{221a}({}) = {}.",
+                show,
+                squares,
+                fmt_num(mag)
+            ));
+        }
+    }
+
     let groups = paren_groups(raw);
     if groups.len() < 2 {
         return None;
@@ -1669,6 +1702,23 @@ fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
         return None;
     }
 
+    if has(toks, "angle") && has(toks, "vector") {
+        let dot_a: f64 = p.iter().zip(q.iter()).map(|(a, b)| a * b).sum();
+        let na: f64 = p.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let nb: f64 = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if na > 0.0 && nb > 0.0 {
+            let cos = (dot_a / (na * nb)).clamp(-1.0, 1.0);
+            let deg = cos.acos() * 180.0 / std::f64::consts::PI;
+            return Some(format!(
+                "angle = acos({} / ({} \u{00d7} {})) = {} degrees.",
+                fmt_num(dot_a),
+                fmt_num(na),
+                fmt_num(nb),
+                fmt_num(deg)
+            ));
+        }
+        return None;
+    }
     if has(toks, "dot") {
         let dot: f64 = p.iter().zip(q.iter()).map(|(a, b)| a * b).sum();
         let show = |g: &[f64]| {
@@ -3390,6 +3440,41 @@ fn physics_answer(toks: &[String]) -> Option<String> {
                     fmt_num(b),
                     fmt_num(v),
                     ua
+                ));
+            }
+        }
+    }
+
+    // Simple speed = distance / time: "a car travels 150 km in 3 hours".
+    if has(toks, "speed")
+        && (has(toks, "travels")
+            || has(toks, "traveled")
+            || has(toks, "travelled")
+            || has(toks, "covers")
+            || has(toks, "distance"))
+    {
+        let dist = numbers_before_unit(toks, &["km", "kilometers", "kilometres"])
+            .into_iter()
+            .next()
+            .or_else(|| {
+                numbers_before_unit(toks, &["miles", "mile"])
+                    .into_iter()
+                    .next()
+            });
+        let t = time_in_hours(toks);
+        if let (Some(d), Some(t)) = (dist, t) {
+            if t > 0.0 {
+                let unit = if has(toks, "miles") || has(toks, "mile") {
+                    "mph"
+                } else {
+                    "km/h"
+                };
+                return Some(format!(
+                    "speed = {} / {} = {} {}.",
+                    fmt_num(d),
+                    fmt_num(t),
+                    fmt_num(d / t),
+                    unit
                 ));
             }
         }

@@ -1842,6 +1842,13 @@ mod tests {
             ("largest island in the world", "Greenland"),
             ("capital of Australia", "Canberra"),
             ("speed of sound in air", "343"),
+            ("magnitude of the vector (3, 4)", "= 5"),
+            ("angle between vectors (1, 0) and (0, 1)", "= 90"),
+            ("probability of getting both heads when flipping two coins", "0.25"),
+            ("a car travels 150 km in 3 hours, what is its speed", "= 50"),
+            ("how many hearts does an octopus have", "three"),
+            ("what is the hardest substance known to humans", "Diamond"),
+            ("who was the first woman to win a nobel prize", "Curie"),
         ];
         let mut passed = 0usize;
         let mut misses: Vec<String> = Vec::new();
