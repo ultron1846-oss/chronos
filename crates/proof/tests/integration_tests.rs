@@ -28,9 +28,10 @@ fn test_proof_builder_add_have_and_goal() {
     let vx = expr_builder.var(x);
     let vy = expr_builder.var(y);
     let expr = expr_builder.add(&[vx, vy]);
+    let yx = expr_builder.add(&[vy, vx]);
     let eq = expr_builder.fun(
         intern("="),
-        &[expr, expr_builder.add(&[vy, vx])],
+        &[expr, yx],
     );
 
     builder.have("h1", eq);
