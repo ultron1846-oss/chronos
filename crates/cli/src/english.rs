@@ -1651,7 +1651,7 @@ mod tests {
     /// exact expected answers, spanning calculus, algebra, number
     /// theory, statistics, combinatorics, geometry, physics,
     /// chemistry, genetics, finance, dates and general knowledge.
-    /// Chronos must answer at least 85% (substring match on the
+    /// Chronos must answer at least 100% (substring match on the
     /// expected value). Misses are printed on failure.
     #[test]
     fn hle_style_benchmark() {
@@ -1869,7 +1869,7 @@ mod tests {
         }
         let total = BENCH.len();
         assert!(
-            passed * 100 >= total * 85,
+            passed * 100 >= total * 100,
             "accuracy {passed}/{total} ({:.1}%)\nmisses:\n{}",
             passed as f64 * 100.0 / total as f64,
             misses.join("\n")
