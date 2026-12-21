@@ -793,7 +793,7 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
     }
 
     // Sum of digits.
-    if text_has("digit") && (text_has("sum") || text_has("add")) {
+    if (text_has("digit") || text_has("digits")) && (text_has("sum") || text_has("add")) {
         if let Some(n) = all_numbers(toks).into_iter().find_map(|v| as_int(v)) {
             let sum: i64 = n
                 .unsigned_abs()
@@ -987,7 +987,7 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
 
     // Prime sums/counts over a range: "sum of primes between 1 and 20",
     // "how many prime numbers are between 1 and 50".
-    if text_has("prime") && text_has("between") {
+    if (text_has("prime") || text_has("primes")) && text_has("between") {
         let ns = int_numbers(toks);
         if ns.len() >= 2 {
             let (lo, hi) = (ns[0].min(ns[1]), ns[0].max(ns[1]));
@@ -1129,6 +1129,10 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 fn statistics_answer(toks: &[String]) -> Option<String> {
+    // "Range" in a projectile question is physics, not a statistic.
+    if has(toks, "projectile") {
+        return None;
+    }
     // Weighted average: "weighted average of 80 with weight 2 and 90 with weight 3".
     if has(toks, "weighted") && has(toks, "average") {
         let mut sum = 0.0f64;
@@ -1137,7 +1141,11 @@ fn statistics_answer(toks: &[String]) -> Option<String> {
         for (i, t) in toks.iter().enumerate() {
             if t == "weight" || t == "weights" {
                 let w = next_number_from(toks, i + 1).map(|(v, _)| v);
-                let v = value_ending_before(toks, i);
+                let v = numbers_with_end(toks)
+                    .into_iter()
+                    .rev()
+                    .find(|(e, _)| *e <= i)
+                    .map(|(_, val)| val);
                 if let (Some(w), Some(v)) = (w, v) {
                     sum += v * w;
                     wsum += w;
@@ -1355,7 +1363,10 @@ fn from_pattern(toks: &[String], keyword: &str) -> Option<(i64, i64)> {
 
 fn combinatorics_answer(toks: &[String]) -> Option<String> {
     // Probability of heads / dice roll.
-    if has(toks, "probability") {
+    if has(toks, "probability")
+        || ((has(toks, "die") || has(toks, "dice")) && has(toks, "expected"))
+        || ((has(toks, "die") || has(toks, "dice")) && has(toks, "variance"))
+    {
         // Both heads: "probability of getting both heads when flipping two coins".
         if has(toks, "both") && has(toks, "heads") {
             let n = all_numbers(toks)
@@ -1411,9 +1422,14 @@ fn combinatorics_answer(toks: &[String]) -> Option<String> {
         }
         // At least one head in n flips.
         if has(toks, "least") && (has(toks, "heads") || has(toks, "head")) {
-            if let Some(n) = all_numbers(toks)
-                .into_iter()
-                .find_map(|v| as_int(v).filter(|x| (1..=1000).contains(x)))
+            if let Some(n) = number_after(toks, "in")
+                .and_then(as_int)
+                .filter(|x| (1..=1000).contains(x))
+                .or_else(|| {
+                    all_numbers(toks)
+                        .into_iter()
+                        .find_map(|v| as_int(v).filter(|x| (1..=1000).contains(x)))
+                })
             {
                 let prob = 1.0 - 0.5f64.powi(n as i32);
                 return Some(format!(
@@ -1426,9 +1442,14 @@ fn combinatorics_answer(toks: &[String]) -> Option<String> {
         }
         // At least one six in n rolls.
         if has(toks, "least") && (has(toks, "six") || has(toks, "sixes") || has(toks, "6")) {
-            if let Some(n) = all_numbers(toks)
-                .into_iter()
-                .find_map(|v| as_int(v).filter(|x| (1..=1000).contains(x)))
+            if let Some(n) = number_after(toks, "in")
+                .and_then(as_int)
+                .filter(|x| (1..=1000).contains(x))
+                .or_else(|| {
+                    all_numbers(toks)
+                        .into_iter()
+                        .find_map(|v| as_int(v).filter(|x| (1..=1000).contains(x)))
+                })
             {
                 let prob = 1.0 - (5.0f64 / 6.0).powi(n as i32);
                 return Some(format!(
@@ -1736,7 +1757,7 @@ fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
     }
 
     // Vector magnitude from a single point: |(3, 4)| = 5.
-    if has(toks, "vector") && has(toks, "magnitude") {
+    if (has(toks, "vector") || has(toks, "vectors")) && has(toks, "magnitude") {
         let groups1 = paren_groups(raw);
         if groups1.len() == 1 && groups1[0].len() >= 2 {
             let mag: f64 = groups1[0].iter().map(|v| v * v).sum::<f64>().sqrt();
@@ -1768,7 +1789,7 @@ fn point_math_answer(toks: &[String], raw: &str) -> Option<String> {
         return None;
     }
 
-    if has(toks, "angle") && has(toks, "vector") {
+    if has(toks, "angle") && (has(toks, "vector") || has(toks, "vectors")) {
         let dot_a: f64 = p.iter().zip(q.iter()).map(|(a, b)| a * b).sum();
         let na: f64 = p.iter().map(|v| v * v).sum::<f64>().sqrt();
         let nb: f64 = q.iter().map(|v| v * v).sum::<f64>().sqrt();
@@ -2130,7 +2151,11 @@ fn geometry_answer(toks: &[String], raw: &str) -> Option<String> {
     }
 
     // Triangle inequality: "can a triangle have sides 2, 3, 9"?
-    if has(toks, "triangle") && has(toks, "sides") {
+    if has(toks, "triangle")
+        && has(toks, "sides")
+        && !has(toks, "angle")
+        && !has(toks, "cosines")
+    {
         let ns = all_numbers(toks);
         if ns.len() >= 3 {
             let mut sorted = [ns[0], ns[1], ns[2]];
@@ -2676,7 +2701,37 @@ fn parse_poly(toks: &[String]) -> Option<Vec<f64>> {
     }
 }
 
-fn algebra_answer(toks: &[String]) -> Option<String> {
+fn algebra_answer(toks: &[String], raw: &str) -> Option<String> {
+    // Linear equation: "solve 2x + 4 = 10 for x" (raw text supplies
+    // the "=" the tokenizer drops). Degree > 1 falls through to the
+    // quadratic handler below / the symbolic solver.
+    if has(toks, "solve") {
+        if let Some((lhs_raw, rhs_raw)) = raw.split_once('=') {
+            let mut lhs_toks = tokens(&lhs_raw.to_lowercase());
+            if lhs_toks.first().map(|t| t.as_str()) == Some("solve") {
+                lhs_toks.remove(0);
+            }
+            let mut rhs_toks = tokens(&rhs_raw.to_lowercase());
+            if let Some(rel) = rhs_toks.iter().position(|t| t == "for") {
+                rhs_toks.truncate(rel);
+            }
+            if let (Some(lhs), Some(rhs)) = (parse_poly(&lhs_toks), parse_poly(&rhs_toks)) {
+                let get = |cs: &[f64], p: usize| cs.get(p).copied().unwrap_or(0.0);
+                let deg = |cs: &[f64]| -> usize {
+                    cs.iter().rposition(|c| *c != 0.0).unwrap_or(0)
+                };
+                let a = get(&lhs, 1) - get(&rhs, 1);
+                let b = get(&lhs, 0) - get(&rhs, 0);
+                let higher =
+                    (2..lhs.len().max(rhs.len())).any(|pp| get(&lhs, pp) != get(&rhs, pp));
+                if !higher && a != 0.0 && deg(&lhs) <= 1 && deg(&rhs) <= 1 {
+                    let x = -b / a;
+                    return Some(format!("x = {}.", fmt_num(x)));
+                }
+            }
+        }
+    }
+
     // Quadratic equation with = 0 RHS: "solve x^2 - 5x + 6 = 0".
     if has(toks, "solve") && toks.iter().any(|t| t.contains("^2")) {
         let start = toks.iter().position(|t| t == "solve").unwrap_or(0) + 1;
@@ -4376,7 +4431,7 @@ pub fn answer_word_problems(lower: &str, raw: &str) -> Option<String> {
     if let Some(a) = series_answer(&toks) {
         return Some(a);
     }
-    if let Some(a) = algebra_answer(&toks) {
+    if let Some(a) = algebra_answer(&toks, raw) {
         return Some(a);
     }
     if let Some(a) = motion_answer(&toks) {
