@@ -1569,26 +1569,17 @@ fn age_times_answer(toks: &[String]) -> Option<String> {
     if b <= 0.0 || a <= 0.0 {
         return None;
     }
+    let n1 = title_word(&name1);
+    let n2 = title_word(&name2);
+    let k_s = fmt_num(k);
+    let m_s = fmt_num(m);
+    let t_s = fmt_num(t_years);
+    let b_s = fmt_num(b);
+    let a_s = fmt_num(a);
+    let future_a = fmt_num(a + t_years);
+    let future_b = fmt_num(b + t_years);
     Some(format!(
-        "Let {}'s age be B. {} is {}B, and in {} years: {}B + {} = {}(B + {}), giving B = {}. So {} is {}, {} is {}, and in {} years they'll be {} and {} ({} = {} × {} ✓).",
-        title_word(&name2),
-        title_word(&name1),
-        fmt_num(k),
-        fmt_num(t_years),
-        fmt_num(k),
-        fmt_num(t_years),
-        fmt_num(m),
-        fmt_num(t_years),
-        fmt_num(b),
-        title_word(&name1),
-        fmt_num(a),
-        title_word(&name2),
-        fmt_num(b),
-        fmt_num(t_years),
-        fmt_num(a + t_years),
-        fmt_num(a + t_years),
-        fmt_num(m),
-        fmt_num(b + t_years)
+        "Let {n2}'s age be B. {n1} is {k_s}B, and in {t_s} years: {k_s}B + {t_s} = {m_s}(B + {t_s}), giving B = {b_s}. So {n1} is {a_s}, {n2} is {b_s}, and in {t_s} years they'll be {future_a} and {future_b} ({future_a} = {m_s} × {future_b})."
     ))
 }
 
