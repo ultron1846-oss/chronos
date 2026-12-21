@@ -21,14 +21,14 @@ pub mod quantum;
 pub mod thermodynamics;
 
 use chronos_core::{Expr, ExprId, Interner, SymbolId, SymbolTable};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 /// Science engine for domain-specific reasoning
 ///
 /// Aggregates all domain engines. Use this as the main entry point
 /// for physics/chemistry/engineering problems.
 pub struct ScienceEngine {
-    interner: Arc<Interner>,
+    interner: Arc<RwLock<Interner>>,
     dim_engine: dimensional::DimensionalAnalysis,
     unit_system: units::UnitSystem,
     physics_laws: physics::PhysicsLaws,
@@ -36,7 +36,7 @@ pub struct ScienceEngine {
 }
 
 impl ScienceEngine {
-    pub fn new(interner: Arc<Interner>) -> Self {
+    pub fn new(interner: Arc<RwLock<Interner>>) -> Self {
         let dim_engine = dimensional::DimensionalAnalysis::new(Arc::clone(&interner));
         let unit_system = units::UnitSystem::si();
         let physics_laws = physics::PhysicsLaws::new(Arc::clone(&interner));
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn test_science_engine_creation() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let engine = ScienceEngine::new(interner);
         // Basic creation test
     }

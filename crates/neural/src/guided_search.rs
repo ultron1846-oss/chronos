@@ -219,12 +219,13 @@ pub mod mcts {
                 prior: 1.0,
             };
 
+            let tactic_interner = Arc::clone(&interner);
             Ok(Self {
                 interner,
                 nodes: vec![root_node],
                 root: 0,
                 exploration: 1.414,
-                tactic_predictor: crate::tactic_pred::TacticPredictor::new(Arc::clone(&interner))?,
+                tactic_predictor: crate::tactic_pred::TacticPredictor::new(tactic_interner)?,
             })
         }
 
@@ -399,7 +400,7 @@ pub mod astar {
     pub struct AStarSearch {
         interner: Arc<Interner>,
         tactic_predictor: crate::tactic_pred::TacticPredictor,
-        heuristic_fn: Box<dyn Fn(&ExprId) -> f32 + Send + Sync>,
+        heuristic_fn: Box<dyn Fn(&ExprId) -> f32>,
     }
 
     impl AStarSearch {
@@ -407,9 +408,12 @@ pub mod astar {
             Ok(Self {
                 interner: Arc::clone(&interner),
                 tactic_predictor: crate::tactic_pred::TacticPredictor::new(Arc::clone(&interner))?,
-                heuristic_fn: Box::new(|state| {
-                    let s = chronos_core::pretty::to_ascii(&interner, *state);
-                    1.0 / (1.0 + s.len() as f32 / 100.0)
+                heuristic_fn: Box::new({
+                    let interner = Arc::clone(&interner);
+                    move |state| {
+                        let s = chronos_core::pretty::to_ascii(&interner, *state);
+                        1.0 / (1.0 + s.len() as f32 / 100.0)
+                    }
                 }),
             })
         }

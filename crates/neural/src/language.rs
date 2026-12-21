@@ -93,7 +93,7 @@ struct LanguageModel {
 }
 
 pub(crate) struct PatternParser {
-    patterns: Vec<(regex::Regex, MathIntent)>,
+    patterns: Vec<(regex::Regex, fn(&regex::Captures) -> MathIntent)>,
 }
 
 pub(crate) struct EntityExtractor {
@@ -354,7 +354,7 @@ impl LanguageEngine {
 
 impl PatternParser {
     pub(crate) fn new() -> Self {
-        let patterns = vec![
+        let patterns: Vec<(regex::Regex, fn(&regex::Captures) -> MathIntent)> = vec![
             // Calculus
             (regex::Regex::new(r"(?i)\b(derivative|differentiate|d/d)\s+(?:of\s+)?(.+?)(?:\s+(?:with respect to|wrt|for)\s+(\w+))?").unwrap(),
              |caps: &regex::Captures| MathIntent::Differentiate {
@@ -431,9 +431,7 @@ impl PatternParser {
              |caps: &regex::Captures| MathIntent::Example { topic: caps.get(1).map(|m| m.as_str()).unwrap_or("").to_string() }),
         ];
 
-        // Note: In real code, we'd use a trait object or enum for the closure
-        // Simplified here
-        Self { patterns: vec![] }
+        Self { patterns }
     }
 
     fn parse(&self, text: &str) -> Option<MathIntent> {
@@ -455,7 +453,7 @@ impl EntityExtractor {
         Self { patterns }
     }
 
-    fn extract(&self, text: &str) -> Vec<Entity> {
+    pub(crate) fn extract(&self, text: &str) -> Vec<Entity> {
         let mut entities = Vec::new();
         for (re, label) in &self.patterns {
             for mat in re.find_iter(text) {

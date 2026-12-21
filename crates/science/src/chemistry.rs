@@ -1,7 +1,7 @@
 //! Chemistry: stoichiometry, reaction balancing, equilibrium
 
 use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::collections::HashMap;
 use thiserror::Error;
 
@@ -161,7 +161,7 @@ pub struct BalancedEquation {
 }
 
 pub struct ChemistryDatabase {
-    interner: Arc<Interner>,
+    interner: Arc<RwLock<Interner>>,
     species_db: HashMap<String, Species>,
     reactions: HashMap<String, Reaction>,
     equilibrium_data: HashMap<String, EquilibriumData>,
@@ -174,7 +174,7 @@ struct EquilibriumData {
 }
 
 impl ChemistryDatabase {
-    pub fn new(interner: Arc<Interner>) -> Self {
+    pub fn new(interner: Arc<RwLock<Interner>>) -> Self {
         let mut db = Self {
             interner,
             species_db: HashMap::new(),
@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn test_balance_simple() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let db = ChemistryDatabase::new(Arc::clone(&interner));
 
         // H2 + O2 -> H2O
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn test_balance_combustion() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let db = ChemistryDatabase::new(Arc::clone(&interner));
 
         // CH4 + O2 -> CO2 + H2O
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn test_equilibrium_constant() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let db = ChemistryDatabase::new(Arc::clone(&interner));
 
         let kw = db.equilibrium_constant("water_autoionization", 298.15).unwrap();

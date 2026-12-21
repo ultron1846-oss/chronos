@@ -2,7 +2,7 @@
 
 use chronos_core::{Expr, ExprBuilder, ExprId, Interner, SymbolId, SymbolTable};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,7 +32,7 @@ impl BaseDimension {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dimension {
     powers: HashMap<BaseDimension, i32>,
 }
@@ -151,14 +151,14 @@ impl Dimension {
 impl std::ops::Mul for Dimension {
     type Output = Dimension;
     fn mul(self, other: Dimension) -> Dimension {
-        self.mul(&other)
+        Dimension::mul(&self, &other)
     }
 }
 
 impl std::ops::Div for Dimension {
     type Output = Dimension;
     fn div(self, other: Dimension) -> Dimension {
-        self.div(&other)
+        Dimension::div(&self, &other)
     }
 }
 
@@ -170,13 +170,13 @@ pub struct DimensionResult {
 }
 
 pub struct DimensionalAnalysis {
-    interner: Arc<Interner>,
+    interner: Arc<RwLock<Interner>>,
     var_dimensions: HashMap<SymbolId, Dimension>,
     constant_dimensions: HashMap<SymbolId, Dimension>,
 }
 
 impl DimensionalAnalysis {
-    pub fn new(interner: Arc<Interner>) -> Self {
+    pub fn new(interner: Arc<RwLock<Interner>>) -> Self {
         let mut constant_dimensions = HashMap::new();
         // SI base constants
         constant_dimensions.insert(chronos_core::symbol::intern("c"), Dimension::length() / Dimension::time()); // speed of light
@@ -225,7 +225,7 @@ impl DimensionalAnalysis {
     }
 
     fn exponent_value(&self, expr_id: ExprId) -> Option<i32> {
-        match self.interner.get(expr_id) {
+        match self.interner.read().expect("interner lock poisoned").get(expr_id) {
             Expr::Int(n) => n.to_string().parse::<i32>().ok(),
             Expr::Rat(r) => {
                 if r.denom().to_string() == "1" {
@@ -247,7 +247,7 @@ impl DimensionalAnalysis {
     }
 
     fn analyze_expr(&self, expr_id: ExprId, errors: &mut Vec<String>) -> Dimension {
-        let expr = self.interner.get(expr_id);
+        let expr = self.interner.read().expect("interner lock poisoned").get(expr_id).clone();
         match expr {
             Expr::Var(sym) => self.dimension_of_symbol(sym, errors),
             Expr::Int(_) | Expr::Rat(_) | Expr::Float(_) => Dimension::dimensionless(),
@@ -368,7 +368,7 @@ mod tests {
             let t_id = builder.var(builder.symbol("t"));
             builder.div(x_id, t_id)
         };
-        let mut dim = DimensionalAnalysis::new(Arc::new(interner));
+        let mut dim = DimensionalAnalysis::new(Arc::new(RwLock::new(interner)));
 
         let x = chronos_core::symbol::intern("x");
         let t = chronos_core::symbol::intern("t");

@@ -708,7 +708,7 @@ pub async fn process_natural_language(
     engine: &mut crate::NeuralEngine,
     text: &str,
 ) -> Result<RouterResult, RouterError> {
-    let result = router.route(text)?;
+    let result = router.route(text).await?;
 
     // Execute the Chronos command if needed
     // (would call engine methods here)

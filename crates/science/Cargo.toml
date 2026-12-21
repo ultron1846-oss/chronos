@@ -8,6 +8,8 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 chronos-core = { path = "../core" }
 chronos-polynomial = { path = "../polynomial" }
+chronos-parser = { path = "../parser" }
+chronos-calculus = { path = "../calculus" }
 num-bigint = { workspace = true }
 num-rational = { workspace = true }
 num-traits = { workspace = true }

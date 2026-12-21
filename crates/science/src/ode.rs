@@ -1,8 +1,13 @@
 //! Ordinary Differential Equations: symbolic and numeric solving
 
 use chronos_core::{Expr, ExprId, Interner, SymbolId, ExprBuilder};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use thiserror::Error;
+
+/// Parse an expression string using the shared interner.
+fn parse(interner: &Arc<RwLock<Interner>>, s: &str) -> ExprId {
+    chronos_parser::parse_auto(&mut interner.write().expect("interner lock poisoned"), s).unwrap()
+}
 
 #[derive(Debug, Error)]
 pub enum ODEError {
@@ -26,15 +31,18 @@ pub struct ODE {
 }
 
 impl ODE {
-    pub fn first_order(interner: Arc<Interner>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
-        let builder = ExprBuilder::new(Arc::clone(&interner));
-        let lhs = builder.derivative(dependent, independent);
+    pub fn first_order(interner: Arc<RwLock<Interner>>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
+        let mut guard = interner.write().expect("interner lock poisoned");
+        let mut builder = ExprBuilder::new(&mut guard);
+        let lhs = builder.deriv(builder.var(dependent), independent);
         Self { lhs, rhs, dependent, independent, order: 1 }
     }
 
-    pub fn second_order(interner: Arc<Interner>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
-        let builder = ExprBuilder::new(Arc::clone(&interner));
-        let lhs = builder.derivative(builder.derivative(dependent, independent), independent);
+    pub fn second_order(interner: Arc<RwLock<Interner>>, dependent: SymbolId, independent: SymbolId, rhs: ExprId) -> Self {
+        let mut guard = interner.write().expect("interner lock poisoned");
+        let mut builder = ExprBuilder::new(&mut guard);
+        let d1 = builder.deriv(builder.var(dependent), independent);
+        let lhs = builder.deriv(d1, independent);
         Self { lhs, rhs, dependent, independent, order: 2 }
     }
 }
@@ -65,18 +73,19 @@ pub enum SolutionMethod {
 }
 
 /// Solve ODE symbolically
-pub fn solve(interner: Arc<Interner>, ode: &ODE) -> Result<ODESolution, ODEError> {
-    let builder = ExprBuilder::new(Arc::clone(&interner));
+pub fn solve(interner: Arc<RwLock<Interner>>, ode: &ODE) -> Result<ODESolution, ODEError> {
+    let mut guard = interner.write().expect("interner lock poisoned");
+    let mut builder = ExprBuilder::new(&mut guard);
 
     // Try different methods based on ODE form
     if ode.order == 1 {
-        solve_first_order(interner, &builder, ode)
+        solve_first_order(Arc::clone(&interner), &mut builder, ode)
     } else {
-        solve_second_order(interner, &builder, ode)
+        solve_second_order(Arc::clone(&interner), &mut builder, ode)
     }
 }
 
-fn solve_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_first_order(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let rhs = ode.rhs;
     let y = ode.dependent;
     let t = ode.independent;
@@ -119,33 +128,33 @@ fn solve_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) 
     Err(ODEError::CannotSolveSymbolically("No applicable symbolic method found".to_string()))
 }
 
-fn is_separable(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
+fn is_separable(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
     // Check if rhs can be factored as f(t) * g(y)
     // Simplified check
     false
 }
 
-fn is_linear_first_order(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
+fn is_linear_first_order(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
     // Check if rhs = P(t)*y + Q(t) where P,Q don't depend on y
     false
 }
 
-fn is_exact(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
+fn is_exact(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
     false
 }
 
-fn is_bernoulli(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
+fn is_bernoulli(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
     false
 }
 
-fn is_homogeneous(interner: Arc<Interner>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
+fn is_homogeneous(interner: Arc<RwLock<Interner>>, rhs: ExprId, y: SymbolId, t: SymbolId) -> bool {
     false
 }
 
-fn solve_separable(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_separable(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // ∫ dy/g(y) = ∫ f(t) dt
     let c1 = chronos_core::symbol::intern("C1");
-    let general = builder.symbol("y"); // Placeholder
+    let general = builder.var(builder.symbol("y")); // Placeholder
     Ok(ODESolution {
         general,
         particular: None,
@@ -154,11 +163,11 @@ fn solve_separable(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) ->
     })
 }
 
-fn solve_linear_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_linear_first_order(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // dy/dt + P(t)y = Q(t)
     // μ = exp(∫ P dt), y = 1/μ ∫ μQ dt
     let c1 = chronos_core::symbol::intern("C1");
-    let general = builder.symbol("y");
+    let general = builder.var(builder.symbol("y"));
     Ok(ODESolution {
         general,
         particular: None,
@@ -167,47 +176,47 @@ fn solve_linear_first_order(interner: Arc<Interner>, builder: &ExprBuilder, ode:
     })
 }
 
-fn solve_exact(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_exact(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::ExactEquation,
     })
 }
 
-fn solve_bernoulli(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_bernoulli(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::Bernoulli,
     })
 }
 
-fn solve_homogeneous(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_homogeneous(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1],
         method: SolutionMethod::Homogeneous,
     })
 }
 
-fn solve_lie_symmetry(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_lie_symmetry(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // Lie symmetry method - find infinitesimal generator
     Err(ODEError::CannotSolveSymbolically("Lie symmetry not implemented".to_string()))
 }
 
-fn solve_series(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_series(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // Power series solution around ordinary point
     Err(ODEError::CannotSolveSymbolically("Series solution not implemented".to_string()))
 }
 
-fn solve_second_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_second_order(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     // Check for constant coefficient: ay'' + by' + cy = f(t)
     if is_constant_coefficient(interner.clone(), ode) {
         return solve_constant_coefficient(interner, builder, ode);
@@ -226,45 +235,45 @@ fn solve_second_order(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE)
     Err(ODEError::CannotSolveSymbolically("Second order ODE type not recognized".to_string()))
 }
 
-fn is_constant_coefficient(interner: Arc<Interner>, ode: &ODE) -> bool {
+fn is_constant_coefficient(interner: Arc<RwLock<Interner>>, ode: &ODE) -> bool {
     false
 }
 
-fn is_cauchy_euler(interner: Arc<Interner>, ode: &ODE) -> bool {
+fn is_cauchy_euler(interner: Arc<RwLock<Interner>>, ode: &ODE) -> bool {
     false
 }
 
-fn is_linear_second_order(interner: Arc<Interner>, ode: &ODE) -> bool {
+fn is_linear_second_order(interner: Arc<RwLock<Interner>>, ode: &ODE) -> bool {
     false
 }
 
-fn solve_constant_coefficient(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_constant_coefficient(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::ConstantCoefficient,
     })
 }
 
-fn solve_cauchy_euler(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_cauchy_euler(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::CauchyEuler,
     })
 }
 
-fn solve_variation_of_parameters(interner: Arc<Interner>, builder: &ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
+fn solve_variation_of_parameters(interner: Arc<RwLock<Interner>>, builder: &mut ExprBuilder, ode: &ODE) -> Result<ODESolution, ODEError> {
     let c1 = chronos_core::symbol::intern("C1");
     let c2 = chronos_core::symbol::intern("C2");
     Ok(ODESolution {
-        general: builder.symbol("y"),
+        general: builder.var(builder.symbol("y")),
         particular: None,
         constants: vec![c1, c2],
         method: SolutionMethod::VariationOfParameters,
@@ -318,32 +327,43 @@ fn scale_vec(a: &[f64], s: f64) -> Vec<f64> {
 pub mod special {
     use super::*;
 
-    /// Bessel functions
-    pub fn bessel_j(interner: Arc<Interner>, nu: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("J_{}({})", chronos_core::pretty::to_ascii(&interner, nu), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    fn special_fun(interner: &Arc<RwLock<Interner>>, prefix: &str, nu: ExprId, x: ExprId) -> ExprId {
+        let mut guard = interner.write().expect("interner lock poisoned");
+        let nus = chronos_core::pretty::to_ascii(&guard, nu);
+        let mut b = ExprBuilder::new(&mut guard);
+        b.fun(chronos_core::symbol::intern(&format!("{}_{}", prefix, nus)), &[x])
     }
 
-    pub fn bessel_y(interner: Arc<Interner>, nu: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("Y_{}({})", chronos_core::pretty::to_ascii(&interner, nu), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    /// Bessel functions
+    pub fn bessel_j(interner: Arc<RwLock<Interner>>, nu: ExprId, x: ExprId) -> ExprId {
+        special_fun(&interner, "J", nu, x)
+    }
+
+    pub fn bessel_y(interner: Arc<RwLock<Interner>>, nu: ExprId, x: ExprId) -> ExprId {
+        special_fun(&interner, "Y", nu, x)
     }
 
     /// Legendre polynomials
-    pub fn legendre_p(interner: Arc<Interner>, n: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("P_{}({})", chronos_core::pretty::to_ascii(&interner, n), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    pub fn legendre_p(interner: Arc<RwLock<Interner>>, n: ExprId, x: ExprId) -> ExprId {
+        special_fun(&interner, "P", n, x)
     }
 
     /// Hermite polynomials
-    pub fn hermite_h(interner: Arc<Interner>, n: ExprId, x: ExprId) -> ExprId {
-        interner.parse(&format!("H_{}({})", chronos_core::pretty::to_ascii(&interner, n), chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    pub fn hermite_h(interner: Arc<RwLock<Interner>>, n: ExprId, x: ExprId) -> ExprId {
+        special_fun(&interner, "H", n, x)
     }
 
     /// Airy functions
-    pub fn airy_ai(interner: Arc<Interner>, x: ExprId) -> ExprId {
-        interner.parse(&format!("Ai({})", chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    pub fn airy_ai(interner: Arc<RwLock<Interner>>, x: ExprId) -> ExprId {
+        let mut guard = interner.write().expect("interner lock poisoned");
+        let mut b = ExprBuilder::new(&mut guard);
+        b.fun(chronos_core::symbol::intern("Ai"), &[x])
     }
 
-    pub fn airy_bi(interner: Arc<Interner>, x: ExprId) -> ExprId {
-        interner.parse(&format!("Bi({})", chronos_core::pretty::to_ascii(&interner, x))).unwrap()
+    pub fn airy_bi(interner: Arc<RwLock<Interner>>, x: ExprId) -> ExprId {
+        let mut guard = interner.write().expect("interner lock poisoned");
+        let mut b = ExprBuilder::new(&mut guard);
+        b.fun(chronos_core::symbol::intern("Bi"), &[x])
     }
 }
 
@@ -354,10 +374,10 @@ mod tests {
 
     #[test]
     fn test_ode_creation() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let y = chronos_core::symbol::intern("y");
         let t = chronos_core::symbol::intern("t");
-        let rhs = interner.parse("t*y").unwrap();
+        let rhs = parse(&interner, "t*y");
 
         let ode = ODE::first_order(Arc::clone(&interner), y, t, rhs);
         assert_eq!(ode.order, 1);
@@ -365,10 +385,10 @@ mod tests {
 
     #[test]
     fn test_numeric_solve() {
-        let interner = Arc::new(Interner::new());
+        let interner = Arc::new(RwLock::new(Interner::new()));
         let y = chronos_core::symbol::intern("y");
         let t = chronos_core::symbol::intern("t");
-        let rhs = interner.parse("-y").unwrap(); // y' = -y
+        let rhs = parse(&interner, "-y"); // y' = -y
 
         let ode = ODE::first_order(Arc::clone(&interner), y, t, rhs);
         let result = solve_numeric(&ode, (0.0, 1.0), &[1.0], 0.1);
