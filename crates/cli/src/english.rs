@@ -1544,7 +1544,7 @@ pub fn answer_question(interner: &mut Interner, text: &str) -> Option<String> {
     if let Some(a) = conversational_answer(&lower) {
         return Some(a);
     }
-    if let Some(a) = crate::wordmath::answer_word_problems(&lower) {
+    if let Some(a) = crate::wordmath::answer_word_problems(&lower, raw) {
         return Some(a);
     }
     if let Some(a) = date_time_answer(&lower) {
@@ -1634,6 +1634,133 @@ mod tests {
         assert!(a.contains("Shakespeare"), "got: {}", a);
         let a = ask("What is the capital of Norway?").expect("knowledge answer expected");
         assert!(a.contains("Oslo"), "got: {}", a);
+    }
+
+    /// HLE-style benchmark: hard expert-flavoured questions with
+    /// exact expected answers, spanning calculus, algebra, number
+    /// theory, statistics, combinatorics, geometry, physics,
+    /// chemistry, genetics, finance, dates and general knowledge.
+    /// Chronos must answer at least 85% (substring match on the
+    /// expected value). Misses are printed on failure.
+    #[test]
+    fn hle_style_benchmark() {
+        const BENCH: &[(&str, &str)] = &[
+            // Symbolic engine (existing)
+            ("derivative of x^3 with respect to x", "3 * x^2"),
+            ("integrate x^2 dx", "x^3"),
+            ("solve 2x + 4 = 10 for x", "= 3"),
+            // Worded arithmetic & existing word problems
+            ("what is 12 times 7", "84"),
+            ("15% of 200", "30"),
+            ("two hundred plus fifty", "250"),
+            ("square root of 144", "12"),
+            ("is 97 prime", "prime"),
+            ("gcd of 48 and 36", "= 12"),
+            ("10 factorial", "3628800"),
+            ("mean of 3, 5, 9, 2", "4.75"),
+            ("how many ways to choose 3 from 10", "120"),
+            ("area of a circle with radius 5", "78.5398"),
+            ("hypotenuse of a right triangle with sides 3 and 4", "= 5"),
+            ("simple interest on 1000 at 5 percent for 3 years", "150"),
+            ("compound interest on 1000 at 5% for 3 years", "1157.625"),
+            ("divide 100 in the ratio 2:3", "40 and 60"),
+            ("what is 20% off 150", "120"),
+            ("tom is 3 times as old as sam. in 10 years, tom will be 2 times as old as sam. how old are they", "30"),
+            ("anna can do a job in 6 hours and ben can do it in 3 hours. how long do they take together", "2 hours"),
+            ("two cars start 300 km apart, one at 60 km/h and the other at 40 km/h, when do they meet", "3 hours"),
+            // Conversions & dates
+            ("convert 5 miles to kilometres", "8.04672"),
+            ("72 degrees fahrenheit in celsius", "22.222"),
+            ("what day of the week was 2026-12-25", "Friday"),
+            ("how many days between 2024-01-01 and 2025-01-01", "366"),
+            // General knowledge
+            ("what is the capital of Norway", "Oslo"),
+            ("what is the capital of Japan", "Tokyo"),
+            ("chemical symbol for gold", "Au"),
+            ("atomic number of oxygen", "is 8"),
+            ("atomic mass of gold", "196.967"),
+            ("what is photosynthesis", "sunlight"),
+            ("what is the largest planet", "Jupiter"),
+            ("which planet is known as the red planet", "Mars"),
+            ("who wrote Hamlet", "Shakespeare"),
+            ("when did world war ii end", "1945"),
+            ("who was the first president of the united states", "Washington"),
+            ("what is the currency of Japan", "yen"),
+            ("what language is spoken in Brazil", "Portuguese"),
+            ("what is the gravitational constant", "6.674"),
+            ("who painted the mona lisa", "Leonardo"),
+            ("what is the largest ocean", "Pacific"),
+            ("how do you say hello in spanish", "hola"),
+            ("what does dna stand for", "deoxyribonucleic"),
+            ("boiling point of water", "100 \u{00b0}C"),
+            ("speed of light", "299,792,458"),
+            ("how many bones are in the human body", "206"),
+            ("what is the closest star to earth", "Sun"),
+            ("how long does light from the sun take to reach earth", "8 minutes"),
+            ("powerhouse of the cell", "mitochondria"),
+            ("most abundant gas in the atmosphere", "Nitrogen"),
+            ("how many players are on a soccer team", "11"),
+            ("chemical formula for water", "H2O"),
+            // New hard computational coverage
+            ("what is sin of 30 degrees", "0.5"),
+            ("cos of 60 degrees", "0.5"),
+            ("tan of 45 degrees", "= 1"),
+            ("arcsin of 0.5 in degrees", "= 30"),
+            ("log base 2 of 64", "= 6"),
+            ("log10 of 1000", "= 3"),
+            ("2 to the power of 10", "1024"),
+            ("e to the power of 2", "7.389"),
+            ("sum of first 100 natural numbers", "5050"),
+            ("sum of first 100 odd numbers", "10000"),
+            ("sum of an arithmetic series with first term 3, common difference 4, and 10 terms", "210"),
+            ("sum of a geometric series with first term 2, ratio 3, and 4 terms", "80"),
+            ("10th term of an arithmetic sequence with first term 3 and common difference 4", "39"),
+            ("probability of exactly 3 heads in 5 coin flips", "0.3125"),
+            ("expected value of rolling a die", "3.5"),
+            ("probability of drawing a king from a standard deck", "1/13"),
+            ("variance of rolling a die", "2.916667"),
+            ("kinetic energy of a 2 kg object moving at 10 m/s", "100"),
+            ("potential energy of a 5 kg mass at a height of 10 meters", "490.5"),
+            ("momentum of a 3 kg object moving at 7 m/s", "21"),
+            ("force required to accelerate a 4 kg object at 3 m/s\u{00b2}", "12"),
+            ("voltage across a 5 ohm resistor carrying 2 amps", "10"),
+            ("power dissipated by a 5 ohm resistor with 2 amps", "20"),
+            ("speed of a wave with wavelength 2 meters and frequency 5 hertz", "10"),
+            ("period of a wave with frequency 50 hertz", "0.02"),
+            ("range of a projectile launched at 20 m/s at an angle of 45 degrees", "40.77"),
+            ("distance a ball falls in 3 seconds", "44.145"),
+            ("speed of a falling object after 3 seconds", "29.43"),
+            ("a 6 kg ball moving at 4 m/s collides and sticks to a 2 kg ball at rest, final velocity", "3 m/s"),
+            ("gravitational force between masses of 1000 kg and 2000 kg separated by 3 meters", "1.483"),
+            ("molar mass of H2O", "18.015"),
+            ("molar mass of C6H12O6", "180.156"),
+            ("molar mass of Ca(OH)2", "74.092"),
+            ("ph of a solution with hydrogen ion concentration 0.001", "= 3"),
+            ("pressure of 2 moles of gas in 10 litres at 300 kelvin", "498840"),
+            ("how much volume is needed to dilute 100 ml of 5 M solution to 0.5 M", "1000"),
+            ("probability of a homozygous recessive offspring when crossing Aa x Aa", "0.25"),
+            ("z-score of a value of 80 when the mean is 70 and the standard deviation is 10", "= 1"),
+            ("future value of 5000 dollars at 6 percent compounded monthly for 2 years", "5635"),
+            ("monthly payment on a loan of 10000 dollars at 6 percent for 5 years", "193.3"),
+            ("third side of a triangle with sides 3 and 4 and included angle 60 degrees using law of cosines", "3.6055"),
+        ];
+        let mut passed = 0usize;
+        let mut misses: Vec<String> = Vec::new();
+        for (q, needle) in BENCH {
+            match ask(q) {
+                Some(a) if a.contains(needle) => passed += 1,
+                other => misses.push(format!(
+                    "{q} -> got {other:?}, want contains {needle:?}"
+                )),
+            }
+        }
+        let total = BENCH.len();
+        assert!(
+            passed * 100 >= total * 85,
+            "accuracy {passed}/{total} ({:.1}%)\nmisses:\n{}",
+            passed as f64 * 100.0 / total as f64,
+            misses.join("\n")
+        );
     }
 
     #[test]

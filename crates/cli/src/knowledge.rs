@@ -696,6 +696,17 @@ fn count_answer(lower: &str) -> Option<String> {
     if has("days") && has("leap") {
         return Some("A leap year has 366 days.".to_string());
     }
+    if has("players") || has("team") {
+        if has("soccer") || has("football") {
+            return Some("A soccer team has 11 players on the field.".to_string());
+        }
+        if has("basketball") {
+            return Some("A basketball team has 5 players on the court.".to_string());
+        }
+        if has("baseball") {
+            return Some("A baseball team has 9 players on the field.".to_string());
+        }
+    }
     if has("sides") {
         const SHAPES: &[(&str, u32)] = &[
             ("triangle", 3),
@@ -779,6 +790,16 @@ const PHRASE_FACTS: &[(&[&str], &str)] = &[
     (&["who is mahatma gandhi", "who was mahatma gandhi"], "Mahatma Gandhi was the leader of India's independence movement, known for his philosophy of nonviolence."),
     (&["who is nelson mandela", "who was nelson mandela"], "Nelson Mandela was a South African anti-apartheid revolutionary who became his country's first democratically elected president."),
     (&["who is charles darwin", "who was charles darwin"], "Charles Darwin was a naturalist who proposed evolution by natural selection in 'On the Origin of Species' (1859)."),
+    (&["closest star to earth", "closest star to the earth"], "The Sun is the closest star to Earth, about 150 million km away."),
+    (&["nearest star besides the sun", "nearest star other than the sun", "nearest star"], "Proxima Centauri is the nearest star besides the Sun, about 4.24 light-years away."),
+    (&["light from the sun", "sunlight take", "sunlight travel"], "Light from the Sun takes about 8 minutes 20 seconds to reach Earth."),
+    (&["most abundant gas"], "Nitrogen is the most abundant gas in Earth's atmosphere (about 78%)."),
+    (&["pumps blood"], "The heart pumps blood through the body."),
+    (&["smallest unit of life"], "The cell is the smallest unit of life."),
+    (&["powerhouse of the cell"], "The mitochondria are known as the powerhouse of the cell — they produce most of its energy (ATP)."),
+    (&["chemical formula for water", "formula of water", "formula for water"], "The chemical formula for water is H2O — two hydrogen atoms and one oxygen atom."),
+    (&["first element on the periodic table", "first element in the periodic table"], "Hydrogen is the first element on the periodic table (atomic number 1)."),
+    (&["morning star", "evening star"], "Venus is known as both the morning star and the evening star."),
 ];
 
 fn phrase_fact_answer(lower: &str) -> Option<String> {

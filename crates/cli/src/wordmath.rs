@@ -911,6 +911,25 @@ fn number_theory_answer(toks: &[String]) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 fn statistics_answer(toks: &[String]) -> Option<String> {
+    // Z-score: "z-score of a value of 80 when the mean is 70..."
+    if has(toks, "z-score") || (has(toks, "z") && has(toks, "score")) {
+        let value = number_after(toks, "value").or_else(|| all_numbers(toks).into_iter().next());
+        let mean = number_after(toks, "mean");
+        let sd = number_after(toks, "deviation");
+        if let (Some(x), Some(mu), Some(sd)) = (value, mean, sd) {
+            if sd != 0.0 {
+                let z = (x - mu) / sd;
+                return Some(format!(
+                    "z = ({} \u{2212} {}) / {} = {}.",
+                    fmt_num(x),
+                    fmt_num(mu),
+                    fmt_num(sd),
+                    fmt_num(z)
+                ));
+            }
+        }
+        return None;
+    }
     let kind = ["mean", "median", "mode", "range", "variance"]
         .iter()
         .find(|k| has(toks, k))
@@ -1053,6 +1072,70 @@ fn from_pattern(toks: &[String], keyword: &str) -> Option<(i64, i64)> {
 fn combinatorics_answer(toks: &[String]) -> Option<String> {
     // Probability of heads / dice roll.
     if has(toks, "probability") {
+        // Binomial: "exactly k heads in n flips".
+        if has(toks, "heads") && (has(toks, "exactly") || has(toks, "flips") || has(toks, "tosses")) {
+            let k = number_after(toks, "exactly").and_then(as_int);
+            let hidx = toks.iter().position(|t| t == "heads").unwrap_or(0);
+            let n = next_number_from(toks, hidx + 1).and_then(|(v, _)| as_int(v));
+            if let (Some(k), Some(n)) = (k, n) {
+                if let Some(cstr) = choose_count(n, k) {
+                    if let Ok(c) = cstr.parse::<f64>() {
+                        let total = 2f64.powi(n as i32);
+                        let p = c / total;
+                        return Some(format!(
+                            "P = C({}, {})/2^{} = {}/{} = {}.",
+                            n,
+                            k,
+                            n,
+                            fmt_num(c),
+                            fmt_num(total),
+                            fmt_num(p)
+                        ));
+                    }
+                }
+            }
+            return None;
+        }
+        // Cards from a standard deck.
+        if has(toks, "deck") || has(toks, "card") || has(toks, "cards") {
+            if has(toks, "king") || has(toks, "ace") || has(toks, "queen") || has(toks, "jack") {
+                return Some(
+                    "There are 4 of each rank in a 52-card deck: 4/52 = 1/13 \u{2248} 0.076923."
+                        .to_string(),
+                );
+            }
+            if has(toks, "red") {
+                return Some(
+                    "26 of the 52 cards are red: 26/52 = 1/2 = 0.5.".to_string(),
+                );
+            }
+            if has(toks, "heart") || has(toks, "hearts") || has(toks, "diamond")
+                || has(toks, "club") || has(toks, "spade")
+            {
+                return Some(
+                    "13 of the 52 cards are that suit: 13/52 = 1/4 = 0.25.".to_string(),
+                );
+            }
+            return None;
+        }
+        // Expected value / variance of a fair die.
+        if (has(toks, "die") || has(toks, "dice")) && has(toks, "expected") {
+            let two = has(toks, "two") || has(toks, "2");
+            let ev = if two { 7.0 } else { 3.5 };
+            return Some(format!(
+                "The expected value is {} (the average of 1..6{}).",
+                fmt_num(ev),
+                if two { ", summed over two dice" } else { "" }
+            ));
+        }
+        if (has(toks, "die") || has(toks, "dice")) && has(toks, "variance") {
+            let v = if has(toks, "two") { 35.0 / 6.0 } else { 35.0 / 12.0 };
+            return Some(format!(
+                "The variance is {} (35/12{}).",
+                fmt_num(v),
+                if has(toks, "two") { " for one die; double for two" } else { "" }
+            ));
+        }
         if has(toks, "heads") {
             let k = number_after(toks, "of")
                 .filter(|_| has(toks, "two") || has(toks, "three"))
@@ -1241,6 +1324,27 @@ fn geometry_answer(toks: &[String]) -> Option<String> {
         }
     }
 
+    // Law of cosines: third side from two sides + included angle.
+    if has(toks, "cosines") {
+        let ns = all_numbers(toks);
+        if ns.len() >= 3 {
+            let (a, b, ang) = (ns[0], ns[1], ns[2]);
+            let rad = ang * PI / 180.0;
+            let c = (a * a + b * b - 2.0 * a * b * rad.cos()).sqrt();
+            return Some(format!(
+                "By the law of cosines: c\u{00b2} = {}^2 + {}^2 \u{2212} 2\u{00d7}{}\u{00d7}{}\u{00d7}cos({}) = {}, so c = {}.",
+                fmt_num(a),
+                fmt_num(b),
+                fmt_num(a),
+                fmt_num(b),
+                fmt_num(ang),
+                fmt_num(a * a + b * b - 2.0 * a * b * rad.cos()),
+                fmt_num(c)
+            ));
+        }
+        return None;
+    }
+
     if has(toks, "hypotenuse") {
         let ns = all_numbers(toks);
         if ns.len() >= 2 {
@@ -1355,6 +1459,106 @@ fn finance_answer(toks: &[String]) -> Option<String> {
                 ));
             }
         }
+    }
+
+    // Future value with compounding frequency.
+    if has(toks, "future") && has(toks, "value") {
+        if let Some((rate, pidx)) = percent_value(toks) {
+            let principal = {
+                let mut found = None;
+                let mut i = 0;
+                while i < toks.len() && found.is_none() {
+                    match parse_number_at(toks, i) {
+                        Some((v, next)) => {
+                            if i != pidx {
+                                found = Some(v);
+                            }
+                            i = next;
+                        }
+                        None => i += 1,
+                    }
+                }
+                found
+            };
+            let years = {
+                let mut found = None;
+                let mut i = 0;
+                while i + 1 < toks.len() && found.is_none() {
+                    if toks[i + 1].starts_with("year") {
+                        if let Some((v, e)) = parse_number_at(toks, i) {
+                            if e == i + 1 {
+                                found = Some(v);
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+                found
+            };
+            if let (Some(p), Some(y)) = (principal, years) {
+                let freq = if has(toks, "monthly") {
+                    12.0
+                } else if has(toks, "quarterly") {
+                    4.0
+                } else if has(toks, "semiannually") || has(toks, "semi-annually") {
+                    2.0
+                } else if has(toks, "weekly") {
+                    52.0
+                } else if has(toks, "daily") {
+                    365.0
+                } else {
+                    1.0
+                };
+                let total = p * (1.0 + rate / 100.0 / freq).powf(freq * y);
+                return Some(format!(
+                    "Future value = {} \u{00d7} (1 + {}%/{})^{}^{} = {}.",
+                    fmt_num(p),
+                    fmt_num(rate),
+                    fmt_num(freq),
+                    fmt_num(freq * y),
+                    fmt_num(total)
+                ));
+            }
+        }
+        return None;
+    }
+
+    // Amortised loan payment.
+    if has(toks, "loan") && has(toks, "payment") {
+        if let Some((rate, _pidx)) = percent_value(toks) {
+            let principal = all_numbers(toks).into_iter().find(|v| *v != rate);
+            let years = {
+                let mut found = None;
+                let mut i = 0;
+                while i + 1 < toks.len() && found.is_none() {
+                    if toks[i + 1].starts_with("year") {
+                        if let Some((v, e)) = parse_number_at(toks, i) {
+                            if e == i + 1 {
+                                found = Some(v);
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+                found
+            };
+            if let (Some(p), Some(y)) = (principal, years) {
+                let r = rate / 100.0 / 12.0;
+                let n = y * 12.0;
+                if r > 0.0 && n > 0.0 {
+                    let pmt = p * r / (1.0 - (1.0 + r).powf(-n));
+                    return Some(format!(
+                        "Monthly payment = P\u{00b7}r/(1\u{2212}(1+r)^\u{2212}n) = {} \u{00d7} {}/(1 \u{2212} (1+{})^-{}) = {} per month.",
+                        fmt_num(p),
+                        fmt_num(r),
+                        fmt_num(r),
+                        fmt_num(n),
+                        fmt_num(pmt)
+                    ));
+                }
+            }
+        }
+        return None;
     }
 
     // Interest: simple & compound.
@@ -1755,10 +1959,767 @@ fn work_answer(toks: &[String]) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
+// Trigonometry evaluation: "sin of 30 degrees", "arcsin of 0.5 in degrees"
+// ---------------------------------------------------------------------------
+
+fn trig_answer(lower: &str, toks: &[String]) -> Option<String> {
+    let degrees = lower.contains("degrees") || lower.contains("degree") || lower.contains('\u{00b0}');
+    const NAMES: &[&str] = &[
+        "arcsin", "arccos", "arctan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+        "sin", "cos", "tan",
+    ];
+    for (i, t) in toks.iter().enumerate() {
+        for name in NAMES {
+            let arg: Option<f64> = if t == name {
+                next_number_from(toks, i + 1).map(|(v, _)| v)
+            } else if let Some(rest) = t.strip_prefix(name) {
+                let rest = rest.trim_start_matches('(');
+                parse_digit_token(rest)
+            } else {
+                None
+            };
+            let Some(x) = arg else { continue };
+            let canon = match *name {
+                "arcsin" => "asin",
+                "arccos" => "acos",
+                "arctan" => "atan",
+                other => other,
+            };
+            let radians = if degrees && !canon.starts_with("a") && !canon.ends_with('h') {
+                x * PI / 180.0
+            } else {
+                x
+            };
+            let val = match canon {
+                "sin" => radians.sin(),
+                "cos" => radians.cos(),
+                "tan" => radians.tan(),
+                "sinh" => x.sinh(),
+                "cosh" => x.cosh(),
+                "tanh" => x.tanh(),
+                "asin" => {
+                    let v = x.asin();
+                    if degrees { v * 180.0 / PI } else { v }
+                }
+                "acos" => {
+                    let v = x.acos();
+                    if degrees { v * 180.0 / PI } else { v }
+                }
+                "atan" => {
+                    let v = x.atan();
+                    if degrees { v * 180.0 / PI } else { v }
+                }
+                _ => continue,
+            };
+            if !val.is_finite() {
+                return None;
+            }
+            let unit = if degrees { "\u{00b0}" } else { "" };
+            return Some(format!("{}({}{}) = {}", canon, fmt_num(x), unit, fmt_num(val)));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Logarithms and powers: "log base 2 of 64", "2 to the power of 10"
+// ---------------------------------------------------------------------------
+
+fn log_power_answer(toks: &[String]) -> Option<String> {
+    // log10 of X (token "log10")
+    for (i, t) in toks.iter().enumerate() {
+        if t == "log10" || t.starts_with("log10") {
+            if let Some((x, _)) = next_number_from(toks, i + 1) {
+                if x > 0.0 {
+                    return Some(format!("log10({}) = {}", fmt_num(x), fmt_num(x.log10())));
+                }
+            }
+        }
+    }
+    // log base B of X
+    if has(toks, "base") {
+        let b = number_after(toks, "base")?;
+        let x = number_after(toks, "of")?;
+        if b > 0.0 && b != 1.0 && x > 0.0 {
+            return Some(format!(
+                "log base {} of {} = {}",
+                fmt_num(b),
+                fmt_num(x),
+                fmt_num(x.ln() / b.ln())
+            ));
+        }
+        return None;
+    }
+    // ln of X / natural log of X
+    if has(toks, "ln") || (has(toks, "natural") && has(toks, "log")) {
+        let kw = if has(toks, "ln") { "ln" } else { "log" };
+        if let Some(x) = number_after(toks, kw) {
+            if x > 0.0 {
+                return Some(format!("ln({}) = {}", fmt_num(x), fmt_num(x.ln())));
+            }
+        }
+        return None;
+    }
+    // log of X (base 10)
+    if has(toks, "log") {
+        if let Some(x) = number_after(toks, "log") {
+            if x > 0.0 {
+                return Some(format!("log10({}) = {}", fmt_num(x), fmt_num(x.log10())));
+            }
+        }
+        return None;
+    }
+    // Powers.
+    if has(toks, "power") {
+        let pidx = toks.iter().position(|t| t == "power")?;
+        // "e to the power of n"
+        let is_euler = pidx >= 3
+            && toks[pidx - 3] == "e"
+            && toks[pidx - 2] == "to"
+            && toks[pidx - 1] == "the";
+        let exp_from = if toks.get(pidx + 1).map(|t| t.as_str()) == Some("of") {
+            pidx + 2
+        } else {
+            pidx + 1
+        };
+        let b = next_number_from(toks, exp_from).map(|(v, _)| v)?;
+        let a = if is_euler {
+            std::f64::consts::E
+        } else {
+            if pidx < 2 {
+                return None;
+            }
+            value_ending_before(toks, pidx - 2)?
+        };
+        let v = a.powf(b);
+        if !v.is_finite() {
+            return None;
+        }
+        let a_disp = if is_euler { "e".to_string() } else { fmt_num(a) };
+        return Some(format!(
+            "{} to the power of {} = {}",
+            a_disp,
+            fmt_num(b),
+            fmt_num(v)
+        ));
+    }
+    if has(toks, "raised") {
+        let ridx = toks.iter().position(|t| t == "raised")?;
+        let b = next_number_from(toks, ridx + 1).map(|(v, _)| v)?;
+        let a = value_ending_before(toks, ridx)?;
+        let v = a.powf(b);
+        if v.is_finite() {
+            return Some(format!(
+                "{} raised to {} = {}",
+                fmt_num(a),
+                fmt_num(b),
+                fmt_num(v)
+            ));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Series and sequences: triangular sums, arithmetic/geometric
+// ---------------------------------------------------------------------------
+
+fn ordinal_value(t: &str) -> Option<f64> {
+    let digits: String = t.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() || digits.len() == t.len() {
+        return None;
+    }
+    match &t[digits.len()..] {
+        "st" | "nd" | "rd" | "th" => digits.parse().ok(),
+        _ => None,
+    }
+}
+
+fn series_answer(toks: &[String]) -> Option<String> {
+    // Sum of first n odd numbers = n^2.
+    if has(toks, "sum") && has(toks, "odd") {
+        if let Some(n) = number_after(toks, "first") {
+            return Some(format!(
+                "The sum of the first {} odd numbers is {}^2 = {}.",
+                fmt_num(n),
+                fmt_num(n),
+                fmt_num(n * n)
+            ));
+        }
+    }
+    // Sum of first n natural numbers = n(n+1)/2.
+    if has(toks, "sum")
+        && (has(toks, "natural") || has(toks, "consecutive") || has(toks, "integers"))
+    {
+        if let Some(n) = number_after(toks, "first") {
+            return Some(format!(
+                "1 + 2 + ... + {} = {} \u{00d7} ({} + 1) / 2 = {}.",
+                fmt_num(n),
+                fmt_num(n),
+                fmt_num(n),
+                fmt_num(n * (n + 1.0) / 2.0)
+            ));
+        }
+    }
+    let arith = has(toks, "arithmetic");
+    let geo = has(toks, "geometric");
+    if !arith && !geo {
+        return None;
+    }
+    let a = number_after(toks, "term")
+        .or_else(|| number_after(toks, "starting"))
+        .or_else(|| number_after(toks, "starts"))
+        .or_else(|| all_numbers(toks).into_iter().next())?;
+    // count of terms: number right before a "terms" token.
+    let n_count = toks.iter().position(|t| t == "terms").and_then(|i| value_ending_before(toks, i));
+    let ordinal = toks.iter().find_map(|t| ordinal_value(t));
+    if arith {
+        let d = number_after(toks, "difference")?;
+        if has(toks, "sum") {
+            let n = n_count?;
+            let sum = n / 2.0 * (2.0 * a + (n - 1.0) * d);
+            return Some(format!(
+                "Sum = n/2 \u{00d7} (2a + (n\u{2212}1)d) = {}/2 \u{00d7} (2\u{00d7}{} + {}\u{00d7}{}) = {}.",
+                fmt_num(n),
+                fmt_num(a),
+                fmt_num(n - 1.0),
+                fmt_num(d),
+                fmt_num(sum)
+            ));
+        }
+        if let Some(n) = ordinal {
+            let term = a + (n - 1.0) * d;
+            return Some(format!(
+                "Term {} = a + (n\u{2212}1)d = {} + {}\u{00d7}{} = {}.",
+                fmt_num(n),
+                fmt_num(a),
+                fmt_num(n - 1.0),
+                fmt_num(d),
+                fmt_num(term)
+            ));
+        }
+        return None;
+    }
+    // geometric
+    let r = number_after(toks, "ratio")?;
+    if has(toks, "sum") {
+        let n = n_count?;
+        let sum = if (r - 1.0).abs() < 1e-12 {
+            a * n
+        } else {
+            a * (r.powf(n) - 1.0) / (r - 1.0)
+        };
+        return Some(format!(
+            "Sum = a(r^n \u{2212} 1)/(r \u{2212} 1) = {} \u{00d7} ({}^{} \u{2212} 1)/({} \u{2212} 1) = {}.",
+            fmt_num(a),
+            fmt_num(r),
+            fmt_num(n),
+            fmt_num(r),
+            fmt_num(sum)
+        ));
+    }
+    if let Some(n) = ordinal {
+        let term = a * r.powf(n - 1.0);
+        return Some(format!(
+            "Term {} = a \u{00d7} r^(n\u{2212}1) = {} \u{00d7} {}^{} = {}.",
+            fmt_num(n),
+            fmt_num(a),
+            fmt_num(r),
+            fmt_num(n - 1.0),
+            fmt_num(term)
+        ));
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Physics numerics: energy, momentum, force, waves, projectiles, circuits
+// ---------------------------------------------------------------------------
+
+const G_ACCEL: f64 = 9.81;
+
+fn numbers_before_unit(toks: &[String], units: &[&str]) -> Vec<f64> {
+    let mut out = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        if units.contains(&t.as_str()) {
+            if let Some(v) = value_ending_before(toks, i) {
+                out.push(v);
+            }
+        }
+    }
+    out
+}
+
+fn velocities_ms(toks: &[String]) -> Vec<f64> {
+    let mut out = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        if t == "m/s" {
+            if let Some(v) = value_ending_before(toks, i) {
+                out.push(v);
+            }
+        } else if t == "km/h" {
+            if let Some(v) = value_ending_before(toks, i) {
+                out.push(v / 3.6);
+            }
+        }
+    }
+    out
+}
+
+fn physics_answer(toks: &[String]) -> Option<String> {
+    let masses = numbers_before_unit(toks, &["kg", "kilogram", "kilograms"]);
+    let speeds = velocities_ms(toks);
+
+    // Inelastic collision (sticks together).
+    if toks.iter().any(|t| t.starts_with("collid")) && masses.len() >= 2 {
+        let v2 = if speeds.len() >= 2 {
+            speeds[1]
+        } else if has(toks, "rest") || has(toks, "stationary") {
+            0.0
+        } else {
+            return None;
+        };
+        let v1 = speeds.first().copied().unwrap_or(0.0);
+        let total_m = masses[0] + masses[1];
+        if total_m > 0.0 {
+            let vf = (masses[0] * v1 + masses[1] * v2) / total_m;
+            return Some(format!(
+                "Momentum is conserved: ({} \u{00d7} {} + {} \u{00d7} {}) / ({} + {}) = {} m/s.",
+                fmt_num(masses[0]),
+                fmt_num(v1),
+                fmt_num(masses[1]),
+                fmt_num(v2),
+                fmt_num(masses[0]),
+                fmt_num(masses[1]),
+                fmt_num(vf)
+            ));
+        }
+        return None;
+    }
+
+    // Gravitational force F = G m1 m2 / r^2.
+    if has(toks, "gravitational") && masses.len() >= 2 {
+        let dist = numbers_before_unit(toks, &["meters", "metres", "meter", "metre"])
+            .into_iter()
+            .next()
+            .or_else(|| numbers_before_unit(toks, &["m"]).into_iter().next());
+        if let Some(r) = dist {
+            if r > 0.0 {
+                let f = 6.674e-11 * masses[0] * masses[1] / (r * r);
+                return Some(format!(
+                    "F = G\u{00b7}m1\u{00b7}m2/r\u{00b2} = 6.674\u{00d710}\u{2212}\u{00b9}\u{00b9} \u{00d7} {} \u{00d7} {} / {}^2 = {:.6e} N.",
+                    fmt_num(masses[0]),
+                    fmt_num(masses[1]),
+                    fmt_num(r),
+                    f
+                ));
+            }
+        }
+        return None;
+    }
+
+    // Kinetic energy.
+    if has(toks, "kinetic") {
+        if let (Some(&m), Some(&v)) = (masses.first(), speeds.first()) {
+            let ke = 0.5 * m * v * v;
+            return Some(format!(
+                "KE = \u{00bd}mv\u{00b2} = 0.5 \u{00d7} {} \u{00d7} {}^2 = {} J.",
+                fmt_num(m),
+                fmt_num(v),
+                fmt_num(ke)
+            ));
+        }
+        return None;
+    }
+
+    // Potential energy.
+    if has(toks, "potential") {
+        let h = number_after(toks, "height")
+            .or_else(|| numbers_before_unit(toks, &["meters", "metres", "meter", "metre", "m"]).into_iter().next());
+        if let (Some(&m), Some(h)) = (masses.first(), h) {
+            let pe = m * G_ACCEL * h;
+            return Some(format!(
+                "PE = mgh = {} \u{00d7} {} \u{00d7} {} = {} J.",
+                fmt_num(m),
+                fmt_num(G_ACCEL),
+                fmt_num(h),
+                fmt_num(pe)
+            ));
+        }
+        return None;
+    }
+
+    // Momentum.
+    if has(toks, "momentum") {
+        if let (Some(&m), Some(&v)) = (masses.first(), speeds.first()) {
+            return Some(format!(
+                "p = mv = {} \u{00d7} {} = {} kg\u{00b7}m/s.",
+                fmt_num(m),
+                fmt_num(v),
+                fmt_num(m * v)
+            ));
+        }
+        return None;
+    }
+
+    // Projectile range.
+    if has(toks, "projectile") && has(toks, "range") {
+        let v = speeds.first().copied()?;
+        let angle = number_after(toks, "angle")
+            .or_else(|| numbers_before_unit(toks, &["degrees", "degree"]).into_iter().next())?;
+        let theta = if has(toks, "degrees") || has(toks, "degree") || angle > 7.0 {
+            angle * PI / 180.0
+        } else {
+            angle
+        };
+        let r = v * v * (2.0 * theta).sin() / G_ACCEL;
+        return Some(format!(
+            "Range = v\u{00b2}\u{00b7}sin(2\u{03b8})/g = {}^2 \u{00d7} sin(2\u{00d7}{}) / {} = {} m.",
+            fmt_num(v),
+            fmt_num(theta * 180.0 / PI),
+            fmt_num(G_ACCEL),
+            fmt_num(r)
+        ));
+    }
+
+    // Free fall.
+    if toks.iter().any(|t| t.starts_with("fall") || t.starts_with("drop")) {
+        let t = numbers_before_unit(toks, &["seconds", "second"]).into_iter().next()
+            .or_else(|| number_after(toks, "for"))?;
+        if has(toks, "speed") || has(toks, "velocity") || toks.iter().any(|t| t.starts_with("fast")) {
+            let v = G_ACCEL * t;
+            return Some(format!(
+                "v = gt = {} \u{00d7} {} = {} m/s.",
+                fmt_num(G_ACCEL),
+                fmt_num(t),
+                fmt_num(v)
+            ));
+        }
+        let d = 0.5 * G_ACCEL * t * t;
+        return Some(format!(
+            "d = \u{00bd}gt\u{00b2} = 0.5 \u{00d7} {} \u{00d7} {}^2 = {} m.",
+            fmt_num(G_ACCEL),
+            fmt_num(t),
+            fmt_num(d)
+        ));
+    }
+
+    // Newton's second law F = ma.
+    if has(toks, "force") {
+        let accel = toks.iter().position(|t| t.contains("m/s") && t != "m/s")
+            .and_then(|i| value_ending_before(toks, i));
+        if let (Some(&m), Some(a)) = (masses.first(), accel) {
+            return Some(format!(
+                "F = ma = {} \u{00d7} {} = {} N.",
+                fmt_num(m),
+                fmt_num(a),
+                fmt_num(m * a)
+            ));
+        }
+    }
+
+    // Ohm's law and electrical power.
+    let ohms = numbers_before_unit(toks, &["ohm", "ohms"]).into_iter().next();
+    let amps = numbers_before_unit(toks, &["amps", "amp", "amperes", "ampere"]).into_iter().next();
+    let volts = numbers_before_unit(toks, &["volts", "volt"]).into_iter().next();
+    if has(toks, "power") {
+        if let (Some(v), Some(i)) = (volts, amps) {
+            return Some(format!(
+                "P = VI = {} \u{00d7} {} = {} W.",
+                fmt_num(v),
+                fmt_num(i),
+                fmt_num(v * i)
+            ));
+        }
+        if let (Some(i), Some(r)) = (amps, ohms) {
+            return Some(format!(
+                "P = I\u{00b2}R = {}^2 \u{00d7} {} = {} W.",
+                fmt_num(i),
+                fmt_num(r),
+                fmt_num(i * i * r)
+            ));
+        }
+    }
+    if has(toks, "ohm") {
+        if let (Some(r), Some(i)) = (ohms, amps) {
+            return Some(format!(
+                "V = IR = {} \u{00d7} {} = {} V.",
+                fmt_num(i),
+                fmt_num(r),
+                fmt_num(i * r)
+            ));
+        }
+        return None;
+    }
+
+    // Waves: v = f\u{03bb}, T = 1/f.
+    if has(toks, "wavelength") && has(toks, "frequency") {
+        let lam = number_after(toks, "wavelength")?;
+        let f = number_after(toks, "frequency")?;
+        return Some(format!(
+            "v = f\u{03bb} = {} \u{00d7} {} = {} m/s.",
+            fmt_num(f),
+            fmt_num(lam),
+            fmt_num(f * lam)
+        ));
+    }
+    if has(toks, "period") && has(toks, "frequency") {
+        let f = number_after(toks, "frequency")?;
+        if f != 0.0 {
+            return Some(format!(
+                "T = 1/f = 1/{} = {} s.",
+                fmt_num(f),
+                fmt_num(1.0 / f)
+            ));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Chemistry numerics: molar mass, pH, ideal gas, dilution
+// ---------------------------------------------------------------------------
+
+fn atomic_mass(sym: &str) -> Option<f64> {
+    Some(match sym {
+        "H" => 1.008, "He" => 4.003, "Li" => 6.94, "Be" => 9.012, "B" => 10.81,
+        "C" => 12.011, "N" => 14.007, "O" => 15.999, "F" => 18.998, "Ne" => 20.180,
+        "Na" => 22.990, "Mg" => 24.305, "Al" => 26.982, "Si" => 28.085, "P" => 30.974,
+        "S" => 32.06, "Cl" => 35.45, "Ar" => 39.948, "K" => 39.098, "Ca" => 40.078,
+        "Cr" => 51.996, "Mn" => 54.938, "Fe" => 55.845, "Co" => 58.933, "Ni" => 58.693,
+        "Cu" => 63.546, "Zn" => 65.38, "Br" => 79.904, "Ag" => 107.868, "Sn" => 118.71,
+        "I" => 126.904, "Ba" => 137.33, "Pt" => 195.08, "Au" => 196.967, "Hg" => 200.592,
+        "Pb" => 207.2, "U" => 238.029,
+        _ => return None,
+    })
+}
+
+fn formula_mass(s: &str) -> Option<f64> {
+    fn parse_count(chars: &[char], i: &mut usize) -> f64 {
+        let mut n = 0.0;
+        let mut seen = false;
+        while *i < chars.len() && chars[*i].is_ascii_digit() {
+            n = n * 10.0 + (chars[*i] as u8 - b'0') as f64;
+            seen = true;
+            *i += 1;
+        }
+        if seen { n } else { 1.0 }
+    }
+    fn parse_group(chars: &[char], i: &mut usize, mass: &mut f64) -> Option<()> {
+        while *i < chars.len() {
+            let c = chars[*i];
+            if c == ')' {
+                break;
+            }
+            if c == '(' {
+                *i += 1;
+                let mut inner = 0.0;
+                parse_group(chars, i, &mut inner)?;
+                if *i >= chars.len() || chars[*i] != ')' {
+                    return None;
+                }
+                *i += 1;
+                let n = parse_count(chars, i);
+                *mass += inner * n;
+            } else if c.is_ascii_uppercase() {
+                let mut sym = String::new();
+                sym.push(c);
+                *i += 1;
+                if *i < chars.len() && chars[*i].is_ascii_lowercase() {
+                    sym.push(chars[*i]);
+                    *i += 1;
+                }
+                let am = atomic_mass(&sym)?;
+                let n = parse_count(chars, i);
+                *mass += am * n;
+            } else {
+                return None;
+            }
+        }
+        Some(())
+    }
+    let chars: Vec<char> = s.chars().collect();
+    let mut m = 0.0;
+    let mut i = 0;
+    parse_group(&chars, &mut i, &mut m)?;
+    if i != chars.len() || m <= 0.0 {
+        return None;
+    }
+    Some(m)
+}
+
+fn parse_conc_token(t: &str) -> Option<f64> {
+    if let Some(rest) = t.strip_prefix("10^") {
+        let e: i32 = rest.parse().ok()?;
+        return Some(10f64.powi(e));
+    }
+    parse_digit_token(t)
+}
+
+fn chemistry_answer(toks: &[String], raw: &str) -> Option<String> {
+    // Molar mass from a formula in the original-case text.
+    if has(toks, "molar") || has(toks, "molecular") && has(toks, "mass") {
+        for cand in raw.split_whitespace() {
+            let cand = cand.trim_matches(|c: char| !c.is_alphanumeric() && c != '(' && c != ')');
+            if cand.is_empty()
+                || cand.len() > 16
+                || !cand.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false)
+            {
+                continue;
+            }
+            if let Some(m) = formula_mass(cand) {
+                return Some(format!(
+                    "The molar mass of {} is {} g/mol.",
+                    cand,
+                    fmt_num((m * 1000.0).round() / 1000.0)
+                ));
+            }
+        }
+        return None;
+    }
+
+    // pH from hydrogen-ion concentration.
+    if has(toks, "ph") {
+        let conc = number_after(toks, "concentration")
+            .and_then(|v| {
+                // number_after uses parse_number_at; "10^-4" tokens
+                // fail there, so also scan raw tokens below.
+                Some(v)
+            })
+            .or_else(|| {
+                toks.iter().find_map(|t| parse_conc_token(t))
+            });
+        if let Some(c) = conc {
+            if c > 0.0 {
+                let ph = -c.log10();
+                return Some(format!(
+                    "pH = -log10({}) = {}.",
+                    fmt_num(c),
+                    fmt_num(ph)
+                ));
+            }
+        }
+        return None;
+    }
+
+    // Dilution M1V1 = M2V2 (stock is the stronger concentration).
+    if toks.iter().any(|t| t.starts_with("dilut")) {
+        let v1 = numbers_before_unit(toks, &["ml", "milliliters", "millilitres", "l", "liters", "litres"])
+            .into_iter().next();
+        let concs: Vec<f64> = toks.iter().filter_map(|t| parse_digit_token(t)).collect();
+        if let Some(v1) = v1 {
+            let others: Vec<f64> = concs.into_iter().filter(|v| *v != v1).collect();
+            if others.len() >= 2 {
+                let m1 = others.iter().cloned().fold(f64::MIN, f64::max);
+                let m2 = others.iter().cloned().fold(f64::MAX, f64::min);
+                if m2 > 0.0 && m1 > m2 {
+                    let v2 = m1 * v1 / m2;
+                    return Some(format!(
+                        "M1V1 = M2V2 \u{21d2} V2 = {} \u{00d7} {} / {} = {} ml.",
+                        fmt_num(m1),
+                        fmt_num(v1),
+                        fmt_num(m2),
+                        fmt_num(v2)
+                    ));
+                }
+            }
+        }
+        return None;
+    }
+
+    // Ideal gas law P = nRT/V.
+    if has(toks, "moles") && has(toks, "pressure") {
+        let n = numbers_before_unit(toks, &["moles", "mole"]).into_iter().next();
+        let vol_l = numbers_before_unit(toks, &["litres", "liters", "litre", "liter", "l"]).into_iter().next();
+        let temp = numbers_before_unit(toks, &["kelvin", "k"]).into_iter().next()
+            .or_else(|| number_after(toks, "at"));
+        if let (Some(n), Some(v), Some(t)) = (n, vol_l, temp) {
+            if has(toks, "atm") || has(toks, "atmospheres") {
+                let p = n * 0.082057 * t / v;
+                return Some(format!(
+                    "PV = nRT \u{21d2} P = {} \u{00d7} 0.082057 \u{00d7} {} / {} = {} atm.",
+                    fmt_num(n),
+                    fmt_num(t),
+                    fmt_num(v),
+                    fmt_num(p)
+                ));
+            }
+            let p = n * 8.314 * t / (v / 1000.0);
+            return Some(format!(
+                "PV = nRT \u{21d2} P = {} \u{00d7} 8.314 \u{00d7} {} / {} (in m\u{00b3}) = {} Pa.",
+                fmt_num(n),
+                fmt_num(t),
+                fmt_num(v),
+                fmt_num(p)
+            ));
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Genetics: single-gene Punnett probabilities (needs original case)
+// ---------------------------------------------------------------------------
+
+fn genetics_answer(lower: &str, raw: &str) -> Option<String> {
+    if !lower.contains("probability") {
+        return None;
+    }
+    let geno = |t: &str| matches!(t, "AA" | "Aa" | "aA" | "aa");
+    let gs: Vec<String> = raw
+        .split_whitespace()
+        .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .filter(|t| geno(t))
+        .collect();
+    if gs.len() < 2 {
+        return None;
+    }
+    let allele_p = |g: &str| {
+        let a = g.chars().filter(|c| *c == 'A').count() as f64 / 2.0;
+        let b = g.chars().filter(|c| *c == 'a').count() as f64 / 2.0;
+        (a, b)
+    };
+    let (a1, b1) = allele_p(&gs[0]);
+    let (a2, b2) = allele_p(&gs[1]);
+    let p_aa_dom = a1 * a2;
+    let p_aa_rec = b1 * b2;
+    let p_het = 1.0 - p_aa_dom - p_aa_rec;
+    let (label, p) = if lower.contains("carrier") || lower.contains("heterozygous") {
+        ("heterozygous carrier (Aa)", p_het)
+    } else if lower.contains("homozygous dominant") {
+        ("homozygous dominant (AA)", p_aa_dom)
+    } else if lower.contains("recessive") {
+        ("homozygous recessive (aa)", p_aa_rec)
+    } else if lower.contains("dominant") {
+        ("showing the dominant trait (AA or Aa)", p_aa_dom + p_het)
+    } else {
+        return None;
+    };
+    // All single-gene crosses give quarters; show a reduced fraction.
+    let quarters = (p * 4.0).round() as i64;
+    let frac = if quarters == 0 {
+        "0".to_string()
+    } else if quarters == 4 {
+        "1".to_string()
+    } else {
+        let g = gcd_i64(quarters, 4);
+        format!("{}/{}", quarters / g, 4 / g)
+    };
+    Some(format!(
+        "For {} \u{00d7} {}, the probability of a {} offspring is {} ({}).",
+        gs[0],
+        gs[1],
+        label,
+        frac,
+        fmt_num(p)
+    ))
+}
+
+// ---------------------------------------------------------------------------
 // Entry point 1: specific word problems
 // ---------------------------------------------------------------------------
 
-pub fn answer_word_problems(lower: &str) -> Option<String> {
+pub fn answer_word_problems(lower: &str, raw: &str) -> Option<String> {
     let toks = tokens(lower);
     if toks.is_empty() {
         return None;
@@ -1767,6 +2728,12 @@ pub fn answer_word_problems(lower: &str) -> Option<String> {
         return Some(a);
     }
     if let Some(a) = conversion_value_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = trig_answer(lower, &toks) {
+        return Some(a);
+    }
+    if let Some(a) = log_power_answer(&toks) {
         return Some(a);
     }
     if let Some(a) = number_theory_answer(&toks) {
@@ -1781,7 +2748,19 @@ pub fn answer_word_problems(lower: &str) -> Option<String> {
     if let Some(a) = geometry_answer(&toks) {
         return Some(a);
     }
+    if let Some(a) = physics_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = chemistry_answer(&toks, raw) {
+        return Some(a);
+    }
+    if let Some(a) = genetics_answer(lower, raw) {
+        return Some(a);
+    }
     if let Some(a) = finance_answer(&toks) {
+        return Some(a);
+    }
+    if let Some(a) = series_answer(&toks) {
         return Some(a);
     }
     if let Some(a) = algebra_answer(&toks) {
