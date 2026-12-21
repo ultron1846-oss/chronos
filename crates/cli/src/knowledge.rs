@@ -550,11 +550,11 @@ fn acronym_answer(lower: &str) -> Option<String> {
 const CONVERSIONS: &[(&[&str], &[&str], &str)] = &[
     (
         &["miles", "mile"],
-        &["kilometers", "kilometres", "km"],
+        &["kilometers", "kilometres", "kilometer", "kilometre", "km"],
         "There are about 1.609 kilometres in a mile.",
     ),
     (
-        &["kilometers", "kilometres", "km"],
+        &["kilometers", "kilometres", "kilometer", "kilometre", "km"],
         &["miles", "mile"],
         "1 kilometre is about 0.621 miles.",
     ),
@@ -570,11 +570,11 @@ const CONVERSIONS: &[(&[&str], &[&str], &str)] = &[
     ),
     (
         &["inches", "inch"],
-        &["centimeters", "centimetres", "cm"],
+        &["centimeters", "centimetres", "centimeter", "centimetre", "cm"],
         "1 inch is exactly 2.54 centimetres.",
     ),
     (
-        &["centimeters", "centimetres", "cm"],
+        &["centimeters", "centimetres", "centimeter", "centimetre", "cm"],
         &["inches", "inch"],
         "1 centimetre is about 0.394 inches.",
     ),
@@ -878,7 +878,7 @@ mod tests {
         let a = ask("what is the atomic number of oxygen").unwrap();
         assert!(a.contains("is 8"), "got: {a}");
         let a = ask("what element is fe").unwrap();
-        assert!(a.contains("iron"), "got: {a}");
+        assert!(a.contains("Iron"), "got: {a}");
     }
 
     #[test]
