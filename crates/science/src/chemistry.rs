@@ -329,7 +329,7 @@ impl ChemistryDatabase {
         const R: f64 = 8.314462618;
         let ln_k1 = data.log_k * std::f64::consts::LN_10;
         let ln_k2 = ln_k1 - data.delta_h / R * (1.0/temperature - 1.0/data.temperature);
-        Ok((ln_k2 / std::f64::consts::LN_10).exp())
+        Ok(10f64.powf(ln_k2 / std::f64::consts::LN_10))
     }
 
     pub fn ph_of_weak_acid(&self, ka: f64, concentration: f64) -> f64 {
