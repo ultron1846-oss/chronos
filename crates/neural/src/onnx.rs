@@ -87,10 +87,18 @@ impl OnnxModel {
         {
             let session = self.session.as_ref().ok_or(OnnxError::InvalidModel("No session".to_string()))?;
 
-            // ort 2.0-rc15: inputs! seeds the (unnameable) input value
-            // type; dynamic entries are pushed as (String, Tensor.into()).
-            let mut ort_inputs = ort::inputs![];
-            for (name, data) in inputs {
+            // ort 2.0-rc15: inputs! needs at least one entry to infer
+            // its (unnameable) input value type; seed with the first
+            // input, push the rest as (String, Tensor.into()).
+            let mut iter = inputs.iter();
+            let Some((first_name, first_data)) = iter.next() else {
+                return Ok(Vec::new());
+            };
+            let first_tensor =
+                ort::value::Tensor::from_array((&[first_data.len()][..], first_data.to_vec()))
+                    .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
+            let mut ort_inputs = ort::inputs![*first_name => first_tensor];
+            for (name, data) in iter {
                 let tensor = ort::value::Tensor::from_array((&[data.len()][..], data.to_vec()))
                     .map_err(|e| OnnxError::InferenceFailed(e.to_string()))?;
                 ort_inputs.push(((*name).into(), tensor.into()));

@@ -120,7 +120,8 @@ impl fmt::Display for MathLang {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use MathLang::*;
         match self {
-            Var(s) | Int(s) | Rat(s) | Float(s) => write!(f, "{}", s),
+            Var(s) => write!(f, "{}", s),
+            Int(s) | Rat(s) | Float(s) => write!(f, "{}", s),
             Add(_) => write!(f, "+"),
             Sub(_) | Neg(_) => write!(f, "-"),
             Mul(_) => write!(f, "*"),
