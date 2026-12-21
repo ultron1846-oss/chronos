@@ -622,9 +622,15 @@ fn conversion_answer(lower: &str) -> Option<String> {
         return None;
     }
     let words = words_of(lower);
+    let first_pos = |set: &[&str]| set.iter().filter_map(|w| words.iter().position(|x| x == w)).min();
     for (from, to, sentence) in CONVERSIONS {
-        if from.iter().any(|w| has_word(&words, w)) && to.iter().any(|w| has_word(&words, w)) {
-            return Some(sentence.to_string());
+        // "how many <to> in a <from>" — the asked-for unit comes
+        // first, so require to_pos < from_pos to directions-match
+        // ("how many inches in a centimetre" is 0.394, not 2.54).
+        if let (Some(pf), Some(pt)) = (first_pos(from), first_pos(to)) {
+            if pt < pf {
+                return Some(sentence.to_string());
+            }
         }
     }
     None
