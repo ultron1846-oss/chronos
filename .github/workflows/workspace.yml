@@ -52,6 +52,7 @@ jobs:
           run_step cargo test --workspace
           run_step cargo build -p chronos-cli
           run_step cargo test -p chronos-cli --features ai
+          run_step cargo test -p chronos-cli --features llm
           run_step cargo build -p chronos-cli --features neural
           run_step cargo build -p chronos-cli --features ai,neural
           run_step cargo build -p chronos-neural --features onnx

@@ -58,6 +58,9 @@ Try \"who are you\" or \"how do you work\" to learn more about me.
 In the REPL, \":ai <request>\" (or `chronos ask --ai \"...\"`) can route your
 request through a small optional local AI model first; without that
 model built/downloaded, the built-in English above handles it anyway.
+With the optional super-brain (build with --features llm and set
+CHRONOS_LLM_API_KEY), questions I can't answer myself are sent to a large
+language model (any OpenAI-compatible API; see docs/llm-brain.md).
 For everything else, I'll tell you honestly that I don't know.";
 
 /// The honest fallback used when a question is outside Chronos's reach.
@@ -66,7 +69,7 @@ pub fn fallback_answer() -> String {
      with a built-in general-knowledge base (capitals, elements, \
      definitions, constants, conversions, translations) and a word-\
      problem solver (interest, geometry, statistics, number theory, \
-     date math). Try differentiating, integrating, simplifying, or \
+     date math) and an optional LLM super-brain (--features llm + CHRONOS_LLM_API_KEY). Try differentiating, integrating, simplifying, or \
      proving something — or type 'help' to see what I can do.".to_string()
 }
 
@@ -1566,6 +1569,12 @@ pub fn answer_question(interner: &mut Interner, text: &str) -> Option<String> {
         return Some(a);
     }
     if let Some(a) = crate::wordmath::answer_word_arithmetic(&lower) {
+        return Some(a);
+    }
+    // Super-brain: if none of the built-in engines could answer and
+    // an LLM is configured (--features llm + CHRONOS_LLM_* env vars),
+    // ask it. Unconfigured/failed requests fall through to honesty.
+    if let Some(a) = crate::llm::llm_answer(raw) {
         return Some(a);
     }
     if looks_like_english(text) {
