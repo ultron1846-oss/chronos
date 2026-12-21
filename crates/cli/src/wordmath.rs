@@ -2036,17 +2036,21 @@ fn log_power_answer(toks: &[String]) -> Option<String> {
             }
         }
     }
-    // log base B of X
-    if has(toks, "base") {
-        let b = number_after(toks, "base")?;
-        let x = number_after(toks, "of")?;
-        if b > 0.0 && b != 1.0 && x > 0.0 {
-            return Some(format!(
-                "log base {} of {} = {}",
-                fmt_num(b),
-                fmt_num(x),
-                fmt_num(x.ln() / b.ln())
-            ));
+    // log base B of X — requires the word "log" too, so plain
+    // uses of "base" (triangle base, base salary...) don't fire.
+    if has(toks, "log") && has(toks, "base") {
+        let base_idx = toks.iter().position(|t| t == "base").unwrap_or(0);
+        if let Some((b, bend)) = next_number_from(toks, base_idx + 1) {
+            if let Some((x, _)) = next_number_from(toks, bend) {
+                if b > 0.0 && b != 1.0 && x > 0.0 {
+                    return Some(format!(
+                        "log base {} of {} = {}",
+                        fmt_num(b),
+                        fmt_num(x),
+                        fmt_num(x.ln() / b.ln())
+                    ));
+                }
+            }
         }
         return None;
     }
