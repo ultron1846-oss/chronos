@@ -331,9 +331,15 @@ mod tests {
 
     #[test]
     fn test_heuristic_predict() {
-        let interner = Arc::new(Interner::new());
+        let mut intern = Interner::new();
+        let lhs = chronos_parser::parse_auto(&mut intern, "x + y").unwrap();
+        let rhs = chronos_parser::parse_auto(&mut intern, "y + x").unwrap();
+        let goal = {
+            let mut b = chronos_core::ExprBuilder::new(&mut intern);
+            b.fun(chronos_core::symbol::intern("="), &[lhs, rhs])
+        };
+        let interner = Arc::new(intern);
         let predictor = TacticPredictor::new(Arc::clone(&interner)).unwrap();
-        let goal = interner.parse("x + y = y + x").unwrap();
         let preds = predictor.heuristic_predict(goal, &[]).unwrap();
         assert!(!preds.is_empty());
     }

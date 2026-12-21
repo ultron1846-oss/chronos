@@ -7,6 +7,7 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 chronos-core = { path = "../core" }
+chronos-parser = { path = "../parser" }
 chronos-proof = { path = "../proof", optional = true }
 thiserror = { workspace = true }
 ort = { workspace = true, optional = true }

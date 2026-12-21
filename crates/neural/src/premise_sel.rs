@@ -301,15 +301,22 @@ mod tests {
 
     #[test]
     fn test_heuristic_selection() {
-        let interner = Arc::new(Interner::new());
-        let selector = PremiseSelector::new(Arc::clone(&interner)).unwrap();
+        fn eq(interner: &mut Interner, lhs: &str, rhs: &str) -> ExprId {
+            let l = chronos_parser::parse_auto(interner, lhs).unwrap();
+            let r = chronos_parser::parse_auto(interner, rhs).unwrap();
+            let mut b = chronos_core::ExprBuilder::new(interner);
+            b.fun(chronos_core::symbol::intern("="), &[l, r])
+        }
 
-        let goal = interner.parse("x + y = y + x").unwrap();
+        let mut intern = Interner::new();
+        let goal = eq(&mut intern, "x + y", "y + x");
         let candidates = vec![
-            interner.parse("a + b = b + a").unwrap(),
-            interner.parse("x * y = y * x").unwrap(),
-            interner.parse("sin(x)^2 + cos(x)^2 = 1").unwrap(),
+            eq(&mut intern, "a + b", "b + a"),
+            eq(&mut intern, "x * y", "y * x"),
+            eq(&mut intern, "sin(x)^2 + cos(x)^2", "1"),
         ];
+        let interner = Arc::new(intern);
+        let selector = PremiseSelector::new(Arc::clone(&interner)).unwrap();
 
         let selected = selector.select(goal, &candidates, 2).unwrap();
         assert_eq!(selected.len(), 2);
