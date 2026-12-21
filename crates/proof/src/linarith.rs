@@ -75,14 +75,36 @@ impl LinIneq {
         Self { lhs, rhs, relation }
     }
 
-    /// Normalize to form: sum c_i * x_i + c ⋈ 0
+    /// Normalize to form: sum c_i * x_i + c ⋈ 0 with ⋈ in {<, ≤, =}
+    /// (Ne is kept as-is). Ge/Gt are flipped by negating the lhs:
+    /// e ⋈ 0 with ⋈ ∈ {>, ≥} becomes (-e) ⋈' 0 with ⋈' ∈ {<, ≤}.
+    /// Fourier-Motzkin elimination partitions inequalities by the
+    /// sign of a variable's coefficient, which is only sound when
+    /// all relations point the same way: x ≥ 0 and x < 0 must land
+    /// in opposite partitions (as -x ≤ 0 and x < 0) for elimination
+    /// to derive the contradiction 0 < 0.
     pub fn normalize(&self) -> Self {
         // Move rhs to lhs: lhs - rhs ⋈ 0
         let diff = LinArithExpr::add(vec![
             self.lhs.clone(),
             LinArithExpr::Mul(BigRational::from_integer(BigInt::from(-1i32)), Box::new(self.rhs.clone())),
         ]);
-        LinIneq::new(diff, LinArithExpr::Const(BigRational::zero()), self.relation)
+        let zero = LinArithExpr::Const(BigRational::zero());
+        match self.relation {
+            Relation::Ge | Relation::Gt => {
+                let flipped = LinArithExpr::Mul(
+                    BigRational::from_integer(BigInt::from(-1i32)),
+                    Box::new(diff),
+                );
+                let relation = if self.relation == Relation::Ge {
+                    Relation::Le
+                } else {
+                    Relation::Lt
+                };
+                LinIneq::new(flipped, zero, relation)
+            }
+            relation => LinIneq::new(diff, zero, relation),
+        }
     }
 }
 

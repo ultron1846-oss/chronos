@@ -370,11 +370,16 @@ mod tests {
 
     #[test]
     fn test_explain_refl() {
-        let interner = Interner::new();
+        let mut interner = Interner::new();
+        let statement = {
+            let mut b = chronos_core::ExprBuilder::new(&mut interner);
+            let x = b.var(chronos_core::symbol::intern("x"));
+            b.fun(chronos_core::symbol::intern("="), &[x, x])
+        };
         let theorem = Theorem {
             name: "test".to_string(),
-            statement: ExprId::new(1),
-            proof: Proof::Refl(ExprId::new(1)),
+            statement,
+            proof: Proof::Refl(statement),
         };
 
         let explanation = explain_proof(&interner, &theorem, ExplainFormat::NaturalLanguage);

@@ -227,7 +227,15 @@ mod tests {
 
     #[test]
     fn test_lean4_function_names() {
-        assert_eq!(lean4_function_name(SymbolId::new(1)), "1"); // placeholder
+        assert_eq!(
+            lean4_function_name(chronos_core::symbol::intern("sin")),
+            "Real.sin"
+        );
+        assert_eq!(
+            lean4_function_name(chronos_core::symbol::intern("<=")),
+            "≤"
+        );
+        assert_eq!(lean4_function_name(chronos_core::symbol::intern("x")), "x");
     }
 
     #[test]
