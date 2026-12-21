@@ -85,7 +85,7 @@ impl OnnxModel {
     pub fn run(&self, inputs: &[(&str, &[f32])]) -> Result<Vec<Vec<f32>>, OnnxError> {
         #[cfg(feature = "onnx")]
         {
-            let session = self
+            let mut session = self
                 .session
                 .as_ref()
                 .ok_or(OnnxError::InvalidModel("No session".to_string()))?

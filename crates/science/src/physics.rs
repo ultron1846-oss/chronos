@@ -37,8 +37,6 @@ struct PhysicsLaw {
 impl PhysicsLaws {
     pub fn new(interner: Arc<RwLock<Interner>>) -> Self {
         let mut laws = HashMap::new();
-        let mut guard = interner.write().expect("interner lock poisoned");
-        let mut builder = ExprBuilder::new(&mut guard);
 
         // Newton's second law: F = m*a
         laws.insert("f=ma".to_string(), PhysicsLaw {
@@ -273,7 +271,7 @@ impl PhysicsLaws {
         let mut var_map: HashMap<&str, ExprId> = vars.iter().copied().collect();
 
         // Check all required variables
-        for &var_name in &law.variables {
+        for &var_name in law.variables {
             if !var_map.contains_key(var_name) {
                 return Err(PhysicsError::MissingVariable(var_name.to_string()));
             }

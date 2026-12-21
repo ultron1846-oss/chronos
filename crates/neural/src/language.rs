@@ -87,7 +87,7 @@ pub struct LanguageEngine {
 
 #[cfg(feature = "onnx")]
 struct LanguageModel {
-    session: ort::session::Session,
+    session: std::sync::Mutex<ort::session::Session>,
     tokenizer: tokenizers::Tokenizer,
     intent_labels: Vec<String>,
 }
@@ -128,7 +128,7 @@ impl LanguageEngine {
         let intent_labels = Self::default_intent_labels();
 
         self.model = Some(LanguageModel {
-            session,
+            session: std::sync::Mutex::new(session),
             tokenizer,
             intent_labels,
         });
@@ -185,7 +185,11 @@ impl LanguageEngine {
                 .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?,
         ];
 
-        let outputs = model.session.run(inputs)
+        let outputs = model
+            .session
+            .lock()
+            .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?
+            .run(inputs)
             .map_err(|e| LanguageError::InferenceFailed(e.to_string()))?;
 
         let logits_value = outputs.values().next()
