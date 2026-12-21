@@ -165,7 +165,7 @@ impl AiHandler for ColabHandler {
     fn name(&self) -> &str { "colab" }
 
     fn can_handle(&self, intent: &language::MathIntent) -> bool {
-        matches!(intent,
+        self.notebook_url.is_some() && matches!(intent,
             language::MathIntent::Differentiate { .. } |
             language::MathIntent::Integrate { .. } |
             language::MathIntent::Solve { .. } |
@@ -233,7 +233,7 @@ impl AiHandler for KaggleHandler {
     fn name(&self) -> &str { "kaggle" }
 
     fn can_handle(&self, intent: &language::MathIntent) -> bool {
-        matches!(intent,
+        self.api_token.is_some() && matches!(intent,
             language::MathIntent::Differentiate { .. } |
             language::MathIntent::Integrate { .. } |
             language::MathIntent::Solve { .. } |
@@ -291,7 +291,7 @@ impl AiHandler for HuggingFaceHandler {
     fn name(&self) -> &str { "huggingface" }
 
     fn can_handle(&self, intent: &language::MathIntent) -> bool {
-        matches!(intent,
+        self.api_token.is_some() && matches!(intent,
             language::MathIntent::Differentiate { .. } |
             language::MathIntent::Integrate { .. } |
             language::MathIntent::Solve { .. } |
@@ -344,7 +344,7 @@ struct GitHubModelsHandler {
 #[async_trait]
 impl AiHandler for GitHubModelsHandler {
     fn name(&self) -> &str { "github_models" }
-    fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
+    fn can_handle(&self, _intent: &language::MathIntent) -> bool { self.token.is_some() }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
         if self.token.is_none() {
             return Err(RouterError::HandlerFailed(
@@ -377,7 +377,7 @@ struct TogetherAIHandler {
 #[async_trait]
 impl AiHandler for TogetherAIHandler {
     fn name(&self) -> &str { "together_ai" }
-    fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
+    fn can_handle(&self, _intent: &language::MathIntent) -> bool { self.api_key.is_some() }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
         if self.api_key.is_none() {
             return Err(RouterError::HandlerFailed(
@@ -410,7 +410,7 @@ struct ReplicateHandler {
 #[async_trait]
 impl AiHandler for ReplicateHandler {
     fn name(&self) -> &str { "replicate" }
-    fn can_handle(&self, _intent: &language::MathIntent) -> bool { true }
+    fn can_handle(&self, _intent: &language::MathIntent) -> bool { self.api_token.is_some() }
     async fn handle(&self, _text: &str, _intent: &language::MathIntent) -> Result<HandlerResponse, RouterError> {
         if self.api_token.is_none() {
             return Err(RouterError::HandlerFailed(
@@ -438,7 +438,7 @@ impl AiHandler for Phi35MiniHandler {
     fn name(&self) -> &str { "phi35_mini" }
 
     fn can_handle(&self, intent: &language::MathIntent) -> bool {
-        matches!(intent,
+        self.model_path.is_some() && matches!(intent,
             language::MathIntent::Differentiate { .. } |
             language::MathIntent::Integrate { .. } |
             language::MathIntent::Solve { .. } |
@@ -470,7 +470,7 @@ impl AiHandler for CodeLlamaHandler {
     fn name(&self) -> &str { "codellama" }
 
     fn can_handle(&self, intent: &language::MathIntent) -> bool {
-        matches!(intent,
+        self.model_path.is_some() && matches!(intent,
             language::MathIntent::Solve { .. } |
             language::MathIntent::Groebner { .. }
         )
