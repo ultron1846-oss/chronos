@@ -14,7 +14,7 @@ pub enum SmtBackend {
 }
 
 /// SMT result
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SmtResult {
     Sat(Model),
     Unsat,
@@ -147,7 +147,7 @@ pub fn generate_smtlib_script(
                     sort_to_smtlib(*sort)));
             }
             SmtConstraint::DeclareFun(sym, args, ret) => {
-                let arg_sorts: Vec<String> = args.iter().map(|s| sort_to_smtlib(*s)).collect();
+                let arg_sorts: Vec<String> = args.iter().map(|s| sort_to_smtlib(*s).to_string()).collect();
                 script.push_str(&format!("(declare-fun {} ({}) {})\n",
                     chronos_core::symbol::symbol_str(*sym),
                     arg_sorts.join(" "),

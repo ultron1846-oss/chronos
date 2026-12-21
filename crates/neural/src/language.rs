@@ -87,7 +87,7 @@ pub struct LanguageEngine {
 
 #[cfg(feature = "onnx")]
 struct LanguageModel {
-    session: ort::Session,
+    session: ort::session::Session,
     tokenizer: tokenizers::Tokenizer,
     intent_labels: Vec<String>,
 }

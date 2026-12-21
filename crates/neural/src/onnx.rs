@@ -18,7 +18,7 @@ pub enum OnnxError {
 
 #[cfg(feature = "onnx")]
 pub struct OnnxModel {
-    session: Option<ort::Session>,
+    session: Option<ort::session::Session>,
     input_names: Vec<String>,
     output_names: Vec<String>,
 }
